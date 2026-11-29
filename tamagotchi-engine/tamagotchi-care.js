@@ -41,6 +41,8 @@ function normalizeStats(raw, now) {
   out.outpatientDay = typeof raw.outpatientDay === 'string' ? raw.outpatientDay : '';
   // 달콤 간식 하루 횟수(보석 상점, tamagotchi-wardrobe.js)
   if (typeof raw.snackDay === 'string' && raw.snackDay) { out.snackDay = raw.snackDay; out.snackCount = Math.max(0, Math.floor(Number(raw.snackCount) || 0)); }
+  // 간식 가방(공원 줍기·보석으로 사 두기, 최대 10개)
+  out.snackBag = Math.max(0, Math.min(10, Math.floor(Number(raw.snackBag) || 0)));
   out.gems = clamp(Math.floor(out.gems), 0, GEM_POOL_MAX);
   if (!(out.at > 0) || out.at > now) out.at = now;
   return out;
@@ -221,7 +223,7 @@ function applyOne(s, fan, kind, { now, owner = false, meters = 0, rng = Math.ran
 
 // ---------- 누르고 있는 동안의 천천히 변화(3-C 설계 8-1) ----------
 // 움직이지 않는 톡 도구만. 초당 1회 효과의 25%(4초 = 1회). 연타 감소 없음, 1분 횟수·보석 확률은 4초를 1회로 센다.
-const HOLDABLE = ['feed', 'play', 'talk', 'sing', 'dance'];
+const HOLDABLE = ['feed', 'play', 'talk', 'sing', 'dance', 'gem', 'cheer']; // 2026-11-30 보석·응원도 누르고 있기(하루 횟수는 그대로)
 // 하트 보석: 한 번 나오면 그 팬은 10분 동안 다음 보석이 나오지 않는다(확률 3%는 그대로)
 const GEM_GAP_MS = 10 * MIN;
 // 톡 도구 연타 방지: 화면은 한 번 누르면 1초 쉬고, 서버는 지난 전송 이후 흐른 시간(+1초 여유)만큼만 톡을 인정한다.
@@ -240,6 +242,8 @@ function applyHold(s, fan, kind, holdMs, { now, owner = false, rng = Math.random
   let units = Math.min(holdMs, HOLD_MAX_MS) / HOLD_UNIT_MS;
   if (eff.perMin) units = Math.min(units, Math.max(0, eff.perMin - w.mc));
   if (units <= 0) { fan.win[kind] = w; return { applied: false, reason: 'cooldown' }; }
+  if (eff.perDay) units = Math.min(units, Math.max(0, eff.perDay - (fan.daily[kind] || 0))); // 누르기도 하루 횟수 안에서만
+  if (units <= 0) { fan.win[kind] = w; return { applied: false, reason: 'daily' }; }
   if (eff.refuse && eff.refuse(s)) return { applied: false, reason: 'full' };
   w.mc += units; fan.win[kind] = w;
   fan.daily[kind] = (fan.daily[kind] || 0) + units;
@@ -384,6 +388,15 @@ async function readStatus({ db, uid, streamerId, petId, now = Date.now() }) {
   return out;
 }
 
+// 펫이 없는 방문자용 건물 내부 미리보기(2026-11-30): DB를 읽지 않고 새 펫 기준 상태를 만든다.
+function previewStatus(now = Date.now()) {
+  const s = freshStats(now);
+  const out = publicStats(s, now);
+  out.learned = [...BASE_INTERACTIONS]; out.training = {}; out.serverNow = now; out.preview = true;
+  out.me = fanSummary(normalizeFan(null, dayKey(now)), now);
+  return out;
+}
+
 async function interact({ db, uid, streamerId, petId, batch, owner = false, now = Date.now(), rng = Math.random }) {
   const { sid, pid } = validateTarget(streamerId, petId);
   const items = validateBatch(batch);
@@ -481,10 +494,11 @@ async function removeFanRecords(db, streamerId, petId) {
 }
 
 module.exports = {
+  normalizeStats,
   BASE_INTERACTIONS, learnedSet, napOpts, AUTO_SLEEP_AT, NAP_RECOVER, ACT_GRACE_MS, READ_SAVE_MS, GEM_GAP_MS, trainingMap, TAP_GAP_MS, TAP_KINDS,
   TamagotchiCareError, PETS_ROOT, FANS_ROOT, EFFECTS, KINDS, ALLOWED, GEM_POOL_MAX,
   HOLDABLE, HOLD_UNIT_MS, HOLD_MAX_MS, hideValues, applyHold,
   freshStats, advance, conditionOf, applyOne, normalizeFan, bondLevel, softCapFactor, warnLevel,
   treatmentQuote, applyTreatment, publicStats, validateBatch, dayKey, fanKey,
-  readStatus, interact, treat, removeFanRecords, validateTarget, loadActivePet,
+  readStatus, previewStatus, interact, treat, removeFanRecords, validateTarget, loadActivePet,
 };

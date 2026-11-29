@@ -1,7 +1,7 @@
 // 팬페이지 다마고치 탭: 돌봄 화면(3-C). 펫·도구·소리·무대 배치는 상점 모듈을 그대로 불러 쓰고, 스탯은 서버(Care)가 계산한다.
 // 설계: docs/다마고치_3C_팬페이지_돌봄_화면_설계.md
 export const SHOP_BASE = 'https://neezu-crypto.github.io/streamer-game-series-shop/';
-const SHOP_V = '?v=20261128-bag1';
+const SHOP_V = '?v=20261130-hold1';
 export const SEND_EVERY_MS = 6000; // 서버 전송 간격(화면은 예측값으로 바로 반응)
 const REFRESH_MS = 60000; // 다른 팬이 돌본 결과 반영
 const BLOCK_DIM_MS = 10000;
@@ -141,7 +141,9 @@ export function mountCareView(container, {
     if (page.isStreamerOwner === true) {
       refs.renameLink = el('a', 'tg-care-chip tg-care-rename', '✏️ 이름 바꾸기'); refs.renameLink.target = '_blank'; refs.renameLink.rel = 'noopener';
     }
-    const meta = el('div', 'tg-care-meta'); meta.append(refs.name, ...(refs.renameLink ? [refs.renameLink] : []), refs.bond, refs.gems, refs.shopBtn);
+    // 2026-11-30: 이 팬페이지 펫을 데리고 다마고치 마을로(공개 아이디·펫 ID만 주소에 싣는다)
+    refs.worldLink = el('a', 'tg-care-chip tg-care-world', '🗺️ 펫과 마을 나가기'); refs.worldLink.target = '_blank'; refs.worldLink.rel = 'noopener';
+    const meta = el('div', 'tg-care-meta'); meta.append(refs.name, ...(refs.renameLink ? [refs.renameLink] : []), refs.bond, refs.gems, refs.shopBtn, refs.worldLink);
     head.append(refs.picker, meta);
     if (callOverlay && canManage) {
       const tv = el('button', 'tg-care-icon-btn', '📺'); tv.type = 'button'; tv.title = '방송 오버레이'; tv.setAttribute('aria-label', '방송 오버레이');
@@ -591,6 +593,7 @@ export function mountCareView(container, {
     refs.toolBtns = null;
     pet = next; shown = {}; target = {}; refs.statRows = null; lastWarn = 0;
     refs.name.textContent = pet.nickname || '이름 없는 다마고치';
+    if (refs.worldLink) refs.worldLink.href = `${SHOP_BASE}tamagotchi-world.html?s=${encodeURIComponent(page.streamer.id)}&p=${encodeURIComponent(pet.petId)}`;
     if (refs.renameLink) refs.renameLink.href = `${SHOP_BASE}tamagotchi-world.html?rename=${encodeURIComponent(pet.petId)}#train`;
     refs.picker.replaceChildren(...(pets.length > 1 ? pets.map((p) => {
       const b = el('button', 'tg-care-pick', p.nickname || p.petId); b.type = 'button'; b.setAttribute('role', 'radio');
