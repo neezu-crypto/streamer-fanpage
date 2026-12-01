@@ -45,7 +45,9 @@ export async function createCarePreview(page) {
   const care = await loadEngine();
   const wardrobe = await loadEngine(WARDROBE_URL, { './tamagotchi-care': care });
   const sid = page.streamer.id;
-  const db = memoryDb({ [care.PETS_ROOT]: { [sid]: { [PET_ID]: { status: 'active', speciesId: 'mongsil', color: 'cream', nickname: '미리보기 몽실이', adoptedAt: Date.now() } } } });
+  // &tgstarter=1: 펫 없이 시작해 첫 펫 무료(색·이름 정하기) 화면을 미리 본다(2026-12-02).
+  const starterMode = new URLSearchParams(location.search).get('tgstarter') === '1';
+  const db = memoryDb(starterMode ? {} : { [care.PETS_ROOT]: { [sid]: { [PET_ID]: { status: 'active', speciesId: 'mongsil', color: 'cream', nickname: '미리보기 몽실이', adoptedAt: Date.now() } } } });
   const statsPath = `${care.PETS_ROOT}/${sid}/${PET_ID}/stats`;
   const wrap = async (fn) => {
     try { return { data: await fn() }; } catch (error) {
@@ -53,8 +55,14 @@ export async function createCarePreview(page) {
     }
   };
   const callShop = (data) => wrap(async () => {
+    if (data.action === 'adopt' && starterMode && !db.read(`${care.PETS_ROOT}/${sid}/${PET_ID}`)) {
+      const nickname = String(data.nickname || '').replace(/\s+/g, ' ').trim().slice(0, 12) || '몽실이';
+      db.write(`${care.PETS_ROOT}/${sid}/${PET_ID}`, { status: 'active', speciesId: 'mongsil', color: data.color || 'cream', nickname, adoptedAt: Date.now() });
+      return { status: 'adopted', petId: PET_ID, starter: true, remainingCash: 0 };
+    }
     if (data.action !== 'pets') throw Object.assign(new Error('미리보기에서는 목록만 지원해요.'), { code: 'invalid-argument' });
     const pet = db.read(`${care.PETS_ROOT}/${sid}/${PET_ID}`);
+    if (!pet) return { pets: [], starterFree: starterMode, serverNow: Date.now() };
     return { pets: [{ petId: PET_ID, speciesId: pet.speciesId, color: pet.color, nickname: pet.nickname, wear: wardrobe.equippedOf(pet), adoptedAt: pet.adoptedAt, learned: [...care.learnedSet(pet, Date.now())], training: care.trainingMap(pet, Date.now()), test: true }], serverNow: Date.now() };
   });
   const callCare = (data) => wrap(async () => {

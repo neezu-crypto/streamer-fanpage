@@ -5031,8 +5031,8 @@ function renderTamagotchiSection(page) {
     // ?tgpreview=1: 관리자 전용 미리보기(메모리 DB, 운영 저장 없음)
     const preview = isAdminUser === true && new URLSearchParams(location.search).get('tgpreview') === '1';
     Promise.all([
-      import('./tamagotchi-care-view.js?v=20261130-hold1'),
-      preview ? import('./tamagotchi-care-preview.js?v=20261118-full72').then((m) => m.createCarePreview(page)) : null,
+      import('./tamagotchi-care-view.js?v=20261202-starter'),
+      preview ? import('./tamagotchi-care-preview.js?v=20261202-starter').then((m) => m.createCarePreview(page)) : null,
     ]).then(([{ mountCareView }, mock]) => {
       if (currentPage?.streamer.id !== page.streamer.id) return;
       currentTamagotchiCare?.destroy();
@@ -5395,7 +5395,7 @@ function showFanGiftNotices(notices) {
   const note = document.createElement('p'); note.className = 'design-pass-notice';
   note.textContent = notices.some((n) => n.kind === 'design')
     ? '선물받은 디자인은 🎨 디자인에서 바로 고를 수 있어요. 다마고치는 다마고치 탭에서 만날 수 있어요.'
-    : '다마고치 탭에서 새 가족을 만날 수 있어요. 이름은 한 번 무료로 바꿀 수 있어요.';
+    : '다마고치 탭에서 새 가족을 만날 수 있어요.';
   const actions = document.createElement('div'); actions.className = 'design-pass-actions';
   const close = document.createElement('button'); close.type = 'button'; close.className = 'button button-primary'; close.textContent = '고마워요!';
   close.addEventListener('click', () => dialog.close());

@@ -136,7 +136,7 @@ export function mountCareView(container, {
     refs.bond = el('span', 'tg-care-chip'); refs.gems = el('span', 'tg-care-chip');
     refs.shopBtn = el('button', 'tg-care-chip tg-care-shop-btn', '🛍️ 보석 상점'); refs.shopBtn.type = 'button';
     refs.shopBtn.addEventListener('click', () => openGemShop());
-    // 이름 바꾸기: 해당 팬페이지 인증 스트리머 본인에게만. 결제·확인은 훈련소의 이름 바꾸기 창에서 한다(첫 1회 무료).
+    // 이름 바꾸기: 해당 팬페이지 인증 스트리머 본인에게만. 결제·확인은 훈련소의 이름 바꾸기 창에서 한다(2026-12-02부터 매번 유료).
     refs.renameLink = null;
     if (page.isStreamerOwner === true) {
       refs.renameLink = el('a', 'tg-care-chip tg-care-rename', '✏️ 이름 바꾸기'); refs.renameLink.target = '_blank'; refs.renameLink.rel = 'noopener';
@@ -167,7 +167,56 @@ export function mountCareView(container, {
     root.append(head, refs.banner, refs.stage, refs.tools, refs.stats, refs.treat, refs.note);
   }
 
-  function empty(text, withShopLink) {
+  // ---------- 첫 펫(무료): 색·이름 정하기 ----------
+  //  서버가 'pets' 응답의 starterFree로 이 팬페이지 스트리머 본인이고 무료 첫 분양이 남았을 때만 알려 준다.
+  //  확정은 분양 API(adopt)로 하며 결제 없이 펫이 생긴다. 요청 번호는 재시도 때 같은 번호를 쓴다(sessionStorage).
+  const STARTER_COLORS = [['cream', '크림', '#FCECD4'], ['pink', '핑크', '#FFD9DF'], ['mint', '민트', '#D3F0E1'], ['lavender', '라벤더', '#E4DBFB']];
+  const STARTER_KEY = `streamerFanPage.tamagotchi.starterRequest.${page.streamer.id}`;
+  function starterRequestId() {
+    let id = ''; try { id = sessionStorage.getItem(STARTER_KEY) || ''; } catch (_) { id = ''; }
+    if (!/^[A-Za-z0-9_-]{16,128}$/.test(id)) {
+      const bytes = crypto.getRandomValues(new Uint8Array(18));
+      id = `tg_${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`;
+      try { sessionStorage.setItem(STARTER_KEY, id); } catch (_) { /* 이번 시도만 사용 */ }
+    }
+    return id;
+  }
+  function starterForm() {
+    let color = 'cream';
+    const form = el('form', 'tg-care-starter');
+    form.append(el('h3', '', '몽실이의 색과 이름을 정해 주세요'),
+      el('p', 'tg-care-starter-note', '첫 다마고치는 무료예요. 정한 뒤 이름을 바꾸려면 10캐시가 들고, 색은 바꿀 수 없어요.'));
+    const row = el('div', 'tg-color-row'); row.setAttribute('role', 'radiogroup'); row.setAttribute('aria-label', '색 선택');
+    const buttons = STARTER_COLORS.map(([id, label, swatch]) => {
+      const b = el('button', 'tg-color-choice'); b.type = 'button'; b.setAttribute('role', 'radio'); b.dataset.color = id;
+      const dot = el('span', 'tg-swatch tg-swatch-lg'); dot.style.background = swatch; b.append(dot, el('span', '', label));
+      b.addEventListener('click', () => { color = id; petApi?.setColor?.(id); sync(); });
+      row.append(b); return b;
+    });
+    const input = el('input', 'tg-input'); input.type = 'text'; input.maxLength = 12; input.placeholder = '이름 (1~12자, 비우면 몽실이)'; input.autocomplete = 'off'; input.setAttribute('aria-label', '이름');
+    const msg = el('p', 'tg-care-starter-status'); msg.setAttribute('role', 'status'); msg.setAttribute('aria-live', 'polite');
+    const go = el('button', 'button button-primary', '이 이름으로 함께하기'); go.type = 'submit';
+    let busy = false;
+    function sync() { buttons.forEach((b) => b.setAttribute('aria-checked', String(b.dataset.color === color))); go.disabled = busy; }
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault(); if (busy) return;
+      busy = true; sync(); buttons.forEach((b) => { b.disabled = true; }); input.disabled = true; msg.textContent = '몽실이를 맞이하는 중이에요…';
+      try {
+        const res = (await callShop({ action: 'adopt', streamerId: page.streamer.id, speciesId: 'mongsil', color, nickname: input.value, requestId: starterRequestId() })).data || {};
+        if (res.status !== 'adopted') throw new Error('맞이한 결과를 확인하지 못했어요. 다시 눌러 주세요.');
+        try { sessionStorage.removeItem(STARTER_KEY); } catch (_) { /* 무시 */ }
+        msg.textContent = '함께하게 됐어요!';
+        await start();
+      } catch (error) {
+        busy = false; buttons.forEach((b) => { b.disabled = false; }); input.disabled = false; sync();
+        msg.textContent = (error && error.message) || '맞이하지 못했어요. 다시 시도해 주세요.';
+      }
+    });
+    form.append(row, input, go, msg); sync();
+    return form;
+  }
+
+  function empty(text, withShopLink, { showPet = false, setup = false } = {}) {
     root.replaceChildren();
     const box = el('div', 'tg-care-empty');
     //  2026-11-19 분양 전 미리보기: 펫이 없을 때 몽실이를 진열장처럼 보여 준다. 보기만 가능하고(도구·누르기 반응 없음)
@@ -177,10 +226,12 @@ export function mountCareView(container, {
       const showcase = el('figure', 'tg-care-showcase tg-care-room-preview'); showcase.setAttribute('aria-label', '분양 전 미리보기: 다마고치가 지낼 방');
       const stage = el('section', 'tg-stage tg-care-stage'); stage.setAttribute('aria-hidden', 'true');
       const petEl = el('div', 'tg-stage-pet'); stage.append(petEl);
-      showcase.append(stage, el('span', 'tg-care-showcase-badge', '미리보기'), el('figcaption', '', '분양받으면 이 방에서 팬들과 함께 돌봐요'));
+      showcase.append(stage, el('span', 'tg-care-showcase-badge', showPet ? '새 친구' : '미리보기'), el('figcaption', '', '분양받으면 이 방에서 팬들과 함께 돌봐요'));
       box.append(showcase);
       //  2026-11-23: 분양 전에는 펫 모습을 숨기고 방만 보여 준다(펫을 그리지 않음, 빈 자리만 둠).
-      petEl.style.visibility = 'hidden';
+      //  2026-12-02: 첫 펫 무료 — 처음부터 분양된 것처럼 몽실이를 방에 보여 준다(스트리머는 색·이름만 정하면 된다).
+      if (showPet) { petApi = mods.createMongsil(petEl, { color: 'cream', reduced }); } else petEl.style.visibility = 'hidden';
+      if (showPet) showcase.querySelector('figcaption').textContent = setup ? '우리 팬페이지에 온 몽실이예요' : '스트리머가 이름을 지어 주면 함께 돌볼 수 있어요';
       if (mods.createScene) {
         scene = mods.createScene({ stage, pet: petEl, reduced, maxPetRatio: window.matchMedia('(max-width: 560px)').matches ? 0.56 : Infinity });
         stage.classList.add('has-home'); requestAnimationFrame(() => scene?.alignHome?.());
@@ -209,11 +260,12 @@ export function mountCareView(container, {
       }));
       box.append(stats);
     }
+    if (setup) { box.append(starterForm()); root.append(box); return; }
     box.append(el('p', '', text));
     if (openApplication) {
       const app = el('button', 'button', '✎ 다마고치 디자인 신청'); app.type = 'button'; app.addEventListener('click', () => openApplication()); box.append(app);
     }
-    { const a = el('a', `button${withShopLink ? ' button-primary' : ''}`, withShopLink ? '분양소 가기 ↗' : '분양소에서 미리 만나 보기 ↗'); a.href = `${SHOP_BASE}tamagotchi.html`; a.target = '_blank'; a.rel = 'noopener'; box.append(a); }
+    { const a = el('a', `button${withShopLink ? ' button-primary' : ''}`, withShopLink ? '무료로 맞이하러 가기 ↗' : '분양소에서 미리 만나 보기 ↗'); a.href = `${SHOP_BASE}tamagotchi.html`; a.target = '_blank'; a.rel = 'noopener'; box.append(a); }
     root.append(box);
   }
 
@@ -614,13 +666,22 @@ export function mountCareView(container, {
 
   function renderSoundBtn() { const on = sound.enabled(); refs.sound.textContent = on ? '🔊 소리' : '🔇 소리'; refs.sound.setAttribute('aria-pressed', String(on)); refs.sound.setAttribute('aria-label', on ? '소리 끄기' : '소리 켜기'); }
 
-  (async () => {
+  async function start() {
     try {
       loadShopCss();
       const [m, list] = await Promise.all([loadShopModules(), callShop({ action: 'pets', streamerId: page.streamer.id })]);
       if (destroyed) return;
       mods = m; pets = Array.isArray(list.data?.pets) ? list.data.pets : [];
-      if (!pets.length) { empty(canManage ? '아직 분양받은 다마고치가 없어요. 통합 상점 분양소에서 다마고치를 데려와 팬들과 함께 키워 보세요.' : '아직 함께하는 다마고치가 없어요. 스트리머가 분양소에서 다마고치를 데려오면 여기서 함께 돌볼 수 있어요.', canManage); return; }
+      if (!pets.length) {
+        // 처음부터 분양된 모습: 스트리머 본인(무료 첫 펫 남음)은 색·이름만 정하고, 팬은 몽실이를 미리 본다.
+        if (list.data?.starterFree === true) { empty('', false, { showPet: true, setup: true }); return; }
+        empty(canManage ? '분양소에서 다마고치를 데려와 팬들과 함께 키워 보세요.' : '스트리머가 이름을 지어 주면 여기서 함께 돌볼 수 있어요.', canManage, { showPet: !canManage });
+        return;
+      }
+      if (scene) { scene.destroy?.(); scene = null; }
+      if (petApi) { petApi.destroy?.(); petApi = null; }
+      window.removeEventListener('resize', onResize);
+      root.replaceChildren();
       build();
       sound = mods.createSound(); renderSoundBtn();
       refs.sound.addEventListener('click', () => { sound.setEnabled(!sound.enabled()); renderSoundBtn(); });
@@ -632,7 +693,8 @@ export function mountCareView(container, {
     } catch (error) {
       if (!destroyed) { status.classList.remove('loading-bar'); status.textContent = error.message || '다마고치를 불러오지 못했어요.'; root.replaceChildren(status); }
     }
-  })();
+  }
+  void start();
   // 화면에 보일 때만 펫을 그리고 상태를 갱신한다(다른 탭으로 옮기면 멈춤)
   let onScreen = true;
   const io = 'IntersectionObserver' in window ? new IntersectionObserver((entries) => {
