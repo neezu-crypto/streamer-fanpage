@@ -1858,7 +1858,7 @@ function renderUpboSection(page) {
 
   //  미인증 팬페이지(2026-12-02): 업보 신청은 스트리머 인증 후에 열린다.
   if (page.unverified === true) {
-    refresh.hidden = true;
+    refresh.remove();
     const status = document.createElement('p'); status.className = 'upbo-status';
     status.textContent = '스트리머가 인증하면 업보 신청이 열려요.';
     section.append(status); return section;
