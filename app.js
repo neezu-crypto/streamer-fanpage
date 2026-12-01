@@ -528,6 +528,7 @@ let fanpageD3EditMode = (() => {
 function isFanpageLayoutThree(page) { return Number(page?.profile?.layoutDesign) === 3; }
 // 주간 일정표 모달: 디자인 3은 편집 모드를 켜지 않아도 관리 권한자가 일정표를 열면 바로 편집 화면이 보인다.
 function canOpenWeeklyScheduleEditor(page) {
+  if (page.unverified === true) return false; // 미인증 팬페이지: 관리자도 편집 없음(인증 신청 창으로)
   return page.isOwner === true || (isAdminUser && editUiAllowed(page)) || (isFanpageLayoutThree(page) && page.canManage === true);
 }
 // 디자인 1·2 "팬 화면으로 보기": 켜면 관리 권한자도 팬과 같은 화면(빈 칸 숨김·편집 도구 없음)을 본다. 이 탭에서만 유지.
@@ -1855,6 +1856,13 @@ function renderUpboSection(page) {
   }
   heading.append(copy, actions); section.append(heading);
 
+  //  미인증 팬페이지(2026-12-02): 업보 신청은 스트리머 인증 후에 열린다.
+  if (page.unverified === true) {
+    refresh.hidden = true;
+    const status = document.createElement('p'); status.className = 'upbo-status';
+    status.textContent = '스트리머가 인증하면 업보 신청이 열려요.';
+    section.append(status); return section;
+  }
   if (!state.boardLoaded || state.loadingBoard) {
     const status = document.createElement('p'); status.className = 'upbo-status is-loading'; status.textContent = '업보 정리를 불러오고 있어요.';
     section.append(status); return section;
@@ -2329,6 +2337,7 @@ function refreshUpboSection(streamerId) {
 
 async function loadUpboBoard(streamerId, pageType = 'initial') {
   if (!currentPage || currentPage.streamer.id !== streamerId) return;
+  if (currentPage.unverified === true) return; // 미인증 팬페이지는 업보 신청이 닫혀 있다
   const state = upboStateFor(streamerId);
   if (state.loadingBoard || state.loadingMoreRecords || state.loadingMorePending) return;
   if (pageType === 'records' && (state.loadingMoreRecords || !state.recordsHasMore)) return;
@@ -3012,7 +3021,7 @@ function openStreamerVerifyFor(page) {
   }
 }
 function attachProfileQuickEdit(target, page, field) {
-  const canRequestVerification = !page.isOwner && !hasRecognizedFanpageAccount();
+  const canRequestVerification = !page.isOwner && (page.unverified === true || !hasRecognizedFanpageAccount());
   if (!page.isOwner && !canRequestVerification) return;
   target.type = 'button';
   target.classList.add('profile-editable');
@@ -3021,7 +3030,7 @@ function attachProfileQuickEdit(target, page, field) {
   setProfileQuickEditText(target, page, field);
   target.addEventListener('click', () => {
     if (!page.isOwner) {
-      if (!hasRecognizedFanpageAccount()) openStreamerVerifyFor(page);
+      if (page.unverified === true || !hasRecognizedFanpageAccount()) openStreamerVerifyFor(page);
       return;
     }
     openProfileQuickEdit(page, field, target);
@@ -3029,7 +3038,8 @@ function attachProfileQuickEdit(target, page, field) {
 }
 
 function shouldShowStreamerVerificationPrompt(page) {
-  return !!page && !page.isOwner && !hasRecognizedFanpageAccount();
+  //  미인증 팬페이지는 누가 보든(관리자·다른 인증 스트리머 포함) 편집 대신 인증 신청 창을 띄운다.
+  return !!page && !page.isOwner && (page.unverified === true || !hasRecognizedFanpageAccount());
 }
 
 function createStreamerEditVerificationPrompt(page, itemLabel) {
@@ -11464,7 +11474,7 @@ async function loadWeeklySchedulePageDataNow(page, weekStart, board, options = {
 
 function renderCalendarSection(page) {
   const state = weeklyScheduleGraphicStateFor(page.streamer.id);
-  const canManage = page.isOwner || (isAdminUser && editUiAllowed(page));
+  const canManage = page.unverified !== true && (page.isOwner || (isAdminUser && editUiAllowed(page)));
   const mobileScheduleMedia = window.matchMedia('(max-width: 720px)');
   const section = document.createElement('section');
   section.className = 'weekly-schedule-board content-card'; section.id = 'calendarSection';
@@ -11733,7 +11743,7 @@ function installWeeklyPointerEffects(frame) {
 
 function renderWeeklyScheduleViewDialog(page, board) {
   const state = weeklyScheduleGraphicStateFor(page.streamer.id);
-  const canManage = editUiAllowed(page) && (page.isOwner === true || page.isStreamerOwner === true || isAdminUser);
+  const canManage = page.unverified !== true && editUiAllowed(page) && (page.isOwner === true || page.isStreamerOwner === true || isAdminUser);
   const dialog = document.createElement('dialog'); dialog.className = `account-dialog weekly-schedule-view-dialog${canManage ? '' : ' weekly-schedule-view-public'}`;
   dialog.setAttribute('aria-label', '주간 방송표');
   const card = document.createElement('section'); card.className = 'account-dialog-card weekly-schedule-view-card';
@@ -13756,7 +13766,7 @@ async function loadApp() {
       const unchanged = shownFromCache && shownFromCache === JSON.stringify(freshCopy);
       page.isStreamerOwner = !!(result.verifiedStreamer && result.verifiedStreamer.id === page.streamer.id);
       // 관리자는 서버가 권한을 확인한 경우에만 스트리머 시점의 설정 UI를 본다.
-      installPageOwnership(page, page.isStreamerOwner || result.isAdmin === true);
+      installPageOwnership(page, page.unverified !== true && (page.isStreamerOwner || result.isAdmin === true)); // 미인증 페이지는 관리자도 편집 없음
       if (!unchanged) setVisibleView(page);
       openTamagotchiAdminFromDeepLink();
       recentPromise.then((recent) => {
@@ -13786,7 +13796,7 @@ async function loadApp() {
           const wasStreamerOwner = currentPage.isStreamerOwner;
           currentPage.isStreamerOwner = !!(authenticated.verifiedStreamer
             && authenticated.verifiedStreamer.id === currentPage.streamer.id);
-          installPageOwnership(currentPage, currentPage.isStreamerOwner || authenticated.isAdmin === true);
+          installPageOwnership(currentPage, currentPage.unverified !== true && (currentPage.isStreamerOwner || authenticated.isAdmin === true));
           let rerender = wasOwner !== currentPage.isOwner || wasStreamerOwner !== currentPage.isStreamerOwner;
           // 정적 사본은 최대 30초 늦을 수 있어, 편집하는 사람(스트리머·관리자)은 서버 최신본으로 맞춘다.
           if (shownFromSnapshot && currentPage.canManage) {
