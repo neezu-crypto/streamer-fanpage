@@ -2653,3 +2653,5 @@ html.intro-present-open,html.intro-present-open body{overflow:hidden}
 .best-detail td:last-child, .best-detail th:last-child { text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
 .best-detail .is-total td { border-bottom: 0; font-size: 15px; font-weight: 900; }
 .best-detail > .best-check-refresh { justify-self: end; }
+
+.streamer-card-unverified{display:inline-block;margin-left:4px;padding:1px 6px;border-radius:999px;background:#efe9f2;color:#6d5f76;font-size:11px;font-weight:600;vertical-align:middle}

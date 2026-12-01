@@ -63,7 +63,7 @@ async function callPublicBootstrap(streamerId) {
   const body = await response.json().catch(() => ({}));
   if (!response.ok || body.error) {
     const status = String(body.error?.status || 'internal').toLowerCase().replace(/_/g, '-');
-    throw Object.assign(new Error(body.error?.message || '팬페이지를 불러오지 못했어요.'), { code: `functions/${status}` });
+    throw Object.assign(new Error(body.error?.message || '팬페이지를 불러오지 못했어요.'), { code: `functions/${status}`, details: body.error?.details });
   }
   return body.result || {};
 }
@@ -102,6 +102,7 @@ async function loadPublicSnapshot(streamerId) {
     if (!response.ok) return null;
     const body = await response.json();
     const page = body && body.v === 1 && body.page;
+    if (page && page.unverified === true && !(Date.now() - Number(page.openCheckedAt) < 30 * 24 * 60 * 60 * 1000)) return null; // 미인증 공개 기간(30일) 지남 → 서버가 다시 판정
     return page && page.streamer && page.streamer.id === streamerId ? page : null;
   } catch { return null; } finally { clearTimeout(timer); }
 }
@@ -1003,6 +1004,13 @@ function streamerCard(streamer, recent = false) {
   const handle = document.createElement('span');
   handle.textContent = `@${streamer.soopId}`;
   copy.append(name, handle);
+  //  미인증 스트리머(2026-12-02): 같은 검색 결과에 함께 나오고, 누르면 공개 기준 확인 후 바로 열린다.
+  if (streamer.unverified === true) {
+    const badge = document.createElement('small');
+    badge.className = 'streamer-card-unverified';
+    badge.textContent = '미인증';
+    name.append(' ', badge);
+  }
   button.append(img, copy);
   if (!recent) {
     const arrow = document.createElement('span');
@@ -2996,6 +3004,13 @@ function setProfileQuickEditText(target, page, field) {
     : `${fieldLabel}: ${value || '미등록'}. 스트리머 인증 후 수정할 수 있어요. 클릭하여 인증하기`);
 }
 
+//  편집 아이콘 → 스트리머 인증(쪽지). 미인증 팬페이지면 그 스트리머를 미리 골라 둔다.
+function openStreamerVerifyFor(page) {
+  showFanPageModal($('streamerVerifyDialog'));
+  if (page && page.unverified === true && page.streamer) {
+    try { selectVerifyStreamer({ nickname: page.streamer.nickname, soopId: page.streamer.soopId || page.streamer.id, avatarUrl: page.streamer.avatarUrl || '' }); } catch (error) { console.warn(error); }
+  }
+}
 function attachProfileQuickEdit(target, page, field) {
   const canRequestVerification = !page.isOwner && !hasRecognizedFanpageAccount();
   if (!page.isOwner && !canRequestVerification) return;
@@ -3006,7 +3021,7 @@ function attachProfileQuickEdit(target, page, field) {
   setProfileQuickEditText(target, page, field);
   target.addEventListener('click', () => {
     if (!page.isOwner) {
-      if (!hasRecognizedFanpageAccount()) showFanPageModal($('streamerVerifyDialog'));
+      if (!hasRecognizedFanpageAccount()) openStreamerVerifyFor(page);
       return;
     }
     openProfileQuickEdit(page, field, target);
@@ -3028,7 +3043,7 @@ function createStreamerEditVerificationPrompt(page, itemLabel) {
   button.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>';
   button.addEventListener('click', (event) => {
     event.stopPropagation();
-    showFanPageModal($('streamerVerifyDialog'));
+    openStreamerVerifyFor(page);
   });
   return button;
 }
@@ -6193,6 +6208,13 @@ function renderFanPage(page, options = {}) {
   if (showIntroTab) tabDefinitions.splice(1, 0, { key: 'intro', label: 'PPT', eyebrow: 'PRESENTATION', title: 'PPT', description: '스트리머를 한눈에 알 수 있는 소개 슬라이드예요. 전체화면으로 발표할 수도 있어요.' });
   //  디자인 4(바인더): 주간일정표를 홈에서 떼어 단독 탭(두 번째 장)으로 둔다.
   if (usesBinderLayout) tabDefinitions.splice(1, 0, { key: 'schedule', label: '주간일정표', eyebrow: 'WEEKLY SCHEDULE', title: '이번 주 방송', description: '스트리머가 올린 주간 일정표를 크게 보여드려요.' });
+  //  미인증 팬페이지(2026-12-02): 스트리머가 채우는 탭·유료 탭은 인증 후에 연다.
+  if (page.unverified === true) {
+    for (const key of ['video-library', 'comment-up', 'tamagotchi', 'intro', 'schedule']) {
+      const index = tabDefinitions.findIndex((tab) => tab.key === key);
+      if (index >= 0) tabDefinitions.splice(index, 1);
+    }
+  }
   const tabDefinition = (key) => tabDefinitions.find((tab) => tab.key === key);
   const tabNav = document.createElement('div');
   tabNav.className = 'fanpage-tab-nav';
@@ -13577,10 +13599,10 @@ async function runSearch() {
   const hint = $('searchHint');
   if (!query) {
     $('searchResults').replaceChildren();
-    hint.textContent = '인증 스트리머의 닉네임이나 방송국 아이디를 입력해 주세요.';
+    hint.textContent = '스트리머의 닉네임이나 방송국 아이디를 입력해 주세요.';
     return;
   }
-  hint.textContent = '인증된 스트리머를 찾고 있어요…';
+  hint.textContent = '스트리머를 찾고 있어요…';
   try {
     const result = await callSearch({ query });
     const streamers = Array.isArray(result.data.streamers) ? result.data.streamers : [];
@@ -13601,7 +13623,7 @@ async function runSearch() {
       verify.addEventListener('click', () => showFanPageModal($('streamerVerifyDialog')));
       empty.append(title, description, verify);
       $('searchResults').replaceChildren(empty);
-      hint.textContent = '일치하는 인증 스트리머를 찾지 못했어요.';
+      hint.textContent = '일치하는 스트리머를 찾지 못했어요.';
     }
   } catch (error) { hint.textContent = error.message || '검색에 실패했어요.'; }
 }
@@ -13614,8 +13636,11 @@ function showStartupError(error) {
   $('startupCover').classList.add('is-error');
   $('startupCover').classList.toggle('is-not-found', isStreamerNotFound);
   $('startupTitle').textContent = isStreamerNotFound ? '팬페이지를 찾을 수 없어요' : '페이지를 불러오지 못했어요';
+  const notOpen = !!(error && error.details && error.details.notOpen);
   $('startupMessage').textContent = isStreamerNotFound
-    ? '해당 스트리머의 팬페이지가 없습니다. 팬페이지는 인증된 스트리머에게 제공되며, 방송국 아이디가 맞는지 확인해 주세요.'
+    ? (notOpen
+      ? '아직 팬페이지가 열리지 않은 스트리머예요. 방송 활동(누적 10시간·최근 60일 안 방송)과 공개 다시보기 2개 이상이 확인되면 열려요. 스트리머 본인이라면 SOOP 쪽지로 인증하면 바로 열 수 있어요.'
+      : '해당 스트리머의 팬페이지가 없습니다. 방송국 아이디가 맞는지 확인해 주세요.')
     : error && error.message ? error.message : '연결 상태를 확인한 뒤 다시 시도해 주세요.';
   $('retryButton').textContent = isStreamerNotFound ? '스트리머 검색으로 이동' : '다시 불러오기';
   $('retryButton').classList.remove('hidden');
