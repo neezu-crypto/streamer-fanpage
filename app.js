@@ -9504,12 +9504,18 @@ function renderCommentUpSection(page) {
           const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'is-danger'; remove.textContent = '삭제'; remove.title = '이 게시글을 목록에서 삭제';
           const titleButton = document.createElement('button'); titleButton.type = 'button'; titleButton.textContent = '제목 지정'; titleButton.title = '애청자 게시글에 보일 제목 붙이기';
           menuBox.append(...(entry.visibility === 'fan' ? [titleButton] : []), goalButton, remove); menu.append(menuSummary, menuBox); head.append(menu);
-          const titleForm = document.createElement('form'); titleForm.className = 'comment-up-goal-form comment-up-title-form'; titleForm.hidden = true;
-          const titleInput = document.createElement('input'); titleInput.type = 'text'; titleInput.maxLength = 60; titleInput.placeholder = '제목 (비우면 기본 표시)'; titleInput.value = entry.customTitle || ''; titleInput.setAttribute('aria-label', '게시글 제목');
-          const titleSave = document.createElement('button'); titleSave.type = 'submit'; titleSave.className = 'button button-primary'; titleSave.textContent = '제목 저장';
-          const titleStatus = document.createElement('span'); titleStatus.setAttribute('role', 'status');
-          titleForm.append(titleInput, titleSave, titleStatus);
-          titleButton.addEventListener('click', () => { menu.open = false; titleForm.hidden = !titleForm.hidden; if (!titleForm.hidden) titleInput.focus(); });
+          //  제목은 카드 맨 위 제목 자리에서 바로 고친다(2026-12-02): 누르면 링크 자리에 입력칸, Enter 저장·Esc 취소
+          const titleForm = document.createElement('form'); titleForm.className = 'comment-up-title-form'; titleForm.hidden = true;
+          const titleInput = document.createElement('input'); titleInput.type = 'text'; titleInput.maxLength = 60; titleInput.placeholder = '게시글 제목 (비우면 기본 표시)'; titleInput.setAttribute('aria-label', '게시글 제목');
+          const titleSave = document.createElement('button'); titleSave.type = 'submit'; titleSave.className = 'comment-up-icon comment-up-title-ok'; titleSave.textContent = '✓'; titleSave.title = '제목 저장'; titleSave.setAttribute('aria-label', '제목 저장');
+          const titleCancel = document.createElement('button'); titleCancel.type = 'button'; titleCancel.className = 'comment-up-icon'; titleCancel.textContent = '✕'; titleCancel.title = '취소'; titleCancel.setAttribute('aria-label', '제목 수정 취소');
+          const titleStatus = document.createElement('small'); titleStatus.className = 'comment-up-title-status'; titleStatus.setAttribute('role', 'status');
+          titleForm.append(titleInput, titleSave, titleCancel, titleStatus);
+          const editTitle = (on) => { titleForm.hidden = !on; link.hidden = on; titleStatus.textContent = ''; if (on) { titleInput.value = entry.customTitle || ''; titleInput.focus(); titleInput.select(); } };
+          titleButton.addEventListener('click', () => { menu.open = false; editTitle(true); });
+          titleCancel.addEventListener('click', () => editTitle(false));
+          titleInput.addEventListener('keydown', (event) => { if (event.key === 'Escape') { event.preventDefault(); editTitle(false); } });
+          head.insertBefore(titleForm, link);
           titleForm.addEventListener('submit', async event => {
             event.preventDefault();
             titleSave.disabled = true; titleStatus.textContent = '저장하고 있어요.';
@@ -9518,11 +9524,10 @@ function renderCommentUpSection(page) {
               entry.customTitle = saved.customTitle || '';
               link.textContent = `${titleOf(lastSoopTitle, entry.visibility)} ↗`;
               overlayPanel?._titled(entry.id, entry.customTitle || lastSoopTitle);
-              titleStatus.textContent = ''; titleForm.hidden = true;
+              editTitle(false);
             } catch (error) { titleStatus.textContent = error.message || '제목을 저장하지 못했어요.'; }
             finally { titleSave.disabled = false; }
           });
-          card.insertBefore(titleForm, actions);
           document.addEventListener('click', event => { if (menu.open && !menu.contains(event.target)) menu.open = false; });
           const goalForm = document.createElement('form'); goalForm.className = 'comment-up-goal-form'; goalForm.hidden = true;
           const [goalRank, goalUp] = commentUpGoalInputs(entry);

@@ -2249,7 +2249,9 @@ body:is(.fanpage-layout-one-active,.fanpage-layout-three-active,.fanpage-home-ka
 /* 댓글 UP 체크 카드 정리(2026-11-22): 제목 줄 → 큰 숫자 → 게이지 → UP 누르러 가기 */
 .comment-up-card{display:flex;flex-direction:column;gap:12px;padding:16px 16px 14px}
 .comment-up-card-head{display:flex;align-items:flex-start;gap:6px}
+.comment-up-title-form{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px}.comment-up-title-form[hidden]{display:none}.comment-up-title-form input{flex:1;min-width:0;padding:4px 8px;border:1px solid #cbbdcc;border-radius:8px;background:#fff;color:#302735;font:inherit;font-weight:700;line-height:1.45}.comment-up-title-form input:focus{outline:2px solid var(--cu-accent);outline-offset:1px}.comment-up-title-status{flex-basis:100%;color:#b4475f;font-size:12px}.comment-up-title-status:empty{display:none}
 .comment-up-card a.comment-up-title{flex:1;min-width:0;margin:0;color:inherit;font-weight:700;line-height:1.45;text-decoration:none;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.comment-up-card a.comment-up-title[hidden]{display:none}
 .comment-up-card a.comment-up-title:hover{text-decoration:underline;text-underline-offset:3px}
 .comment-up-icon{flex:0 0 auto;display:inline-grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:10px;background:transparent;color:inherit;font-size:18px;line-height:1;cursor:pointer;list-style:none;opacity:.7}
 .comment-up-icon::-webkit-details-marker{display:none}
