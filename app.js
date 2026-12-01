@@ -6210,7 +6210,7 @@ function renderFanPage(page, options = {}) {
   if (usesBinderLayout) tabDefinitions.splice(1, 0, { key: 'schedule', label: '주간일정표', eyebrow: 'WEEKLY SCHEDULE', title: '이번 주 방송', description: '스트리머가 올린 주간 일정표를 크게 보여드려요.' });
   //  미인증 팬페이지(2026-12-02): 스트리머가 채우는 탭·유료 탭은 인증 후에 연다.
   if (page.unverified === true) {
-    for (const key of ['video-library', 'comment-up', 'tamagotchi', 'intro', 'schedule']) {
+    for (const key of ['video-library', 'comment-up', 'tamagotchi', 'intro']) {
       const index = tabDefinitions.findIndex((tab) => tab.key === key);
       if (index >= 0) tabDefinitions.splice(index, 1);
     }
@@ -6262,6 +6262,7 @@ function renderFanPage(page, options = {}) {
     return columns;
   }
   function createFanPageTabPanel(tab, sections) {
+    if (!tab) return null; // 미인증 페이지에서 뺀 탭
     const panel = document.createElement('section');
     panel.className = 'fanpage-tab-panel';
     panel.id = `fanpagePanel-${tab.key}`;
@@ -6362,6 +6363,7 @@ function renderFanPage(page, options = {}) {
     ['comment-up', createFanPageTabPanel(tabDefinition('comment-up'), [renderCommentUpSection(page)])],
     ['tamagotchi', createFanPageTabPanel(tabDefinition('tamagotchi'), [tamagotchiSection])],
   ]);
+  for (const [key, panel] of [...tabPanels]) if (!panel) tabPanels.delete(key);
   //  탭 줄이 화면 위에 붙어 있으면(아래로 읽던 중) 탭을 바꿀 때 새 탭의 시작이 탭 줄 바로 아래에 오게 옮긴다.
   // 페이지 맨 위에서 누를 때는 움직이지 않는다. 처음 열기·빠른 이동처럼 코드가 부르는 전환에는 적용하지 않는다.
   const tabAnnouncer = document.createElement('p');
