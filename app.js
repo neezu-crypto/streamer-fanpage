@@ -9502,8 +9502,10 @@ function renderCommentUpSection(page) {
           const menuBox = document.createElement('div'); menuBox.className = 'comment-up-menu-box';
           const goalButton = document.createElement('button'); goalButton.type = 'button'; goalButton.textContent = '목표 수정'; goalButton.title = '목표 등수·UP 바꾸기';
           const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'is-danger'; remove.textContent = '삭제'; remove.title = '이 게시글을 목록에서 삭제';
-          const titleButton = document.createElement('button'); titleButton.type = 'button'; titleButton.textContent = '제목 지정'; titleButton.title = '애청자 게시글에 보일 제목 붙이기';
-          menuBox.append(...(entry.visibility === 'fan' ? [titleButton] : []), goalButton, remove); menu.append(menuSummary, menuBox); head.append(menu);
+          //  제목 수정은 제목 링크 바로 옆 연필 아이콘으로(2026-12-02, 메뉴에서 옮김)
+          const titleButton = document.createElement('button'); titleButton.type = 'button'; titleButton.className = 'comment-up-icon comment-up-title-edit'; titleButton.textContent = '✎'; titleButton.title = '게시글 제목 수정'; titleButton.setAttribute('aria-label', '게시글 제목 수정');
+          if (entry.visibility === 'fan') link.after(titleButton);
+          menuBox.append(goalButton, remove); menu.append(menuSummary, menuBox); head.append(menu);
           //  제목은 카드 맨 위 제목 자리에서 바로 고친다(2026-12-02): 누르면 링크 자리에 입력칸, Enter 저장·Esc 취소
           const titleForm = document.createElement('form'); titleForm.className = 'comment-up-title-form'; titleForm.hidden = true;
           const titleInput = document.createElement('input'); titleInput.type = 'text'; titleInput.maxLength = 60; titleInput.placeholder = '게시글 제목 (비우면 기본 표시)'; titleInput.setAttribute('aria-label', '게시글 제목');
@@ -9511,8 +9513,8 @@ function renderCommentUpSection(page) {
           const titleCancel = document.createElement('button'); titleCancel.type = 'button'; titleCancel.className = 'comment-up-icon'; titleCancel.textContent = '✕'; titleCancel.title = '취소'; titleCancel.setAttribute('aria-label', '제목 수정 취소');
           const titleStatus = document.createElement('small'); titleStatus.className = 'comment-up-title-status'; titleStatus.setAttribute('role', 'status');
           titleForm.append(titleInput, titleSave, titleCancel, titleStatus);
-          const editTitle = (on) => { titleForm.hidden = !on; link.hidden = on; titleStatus.textContent = ''; if (on) { titleInput.value = entry.customTitle || ''; titleInput.focus(); titleInput.select(); } };
-          titleButton.addEventListener('click', () => { menu.open = false; editTitle(true); });
+          const editTitle = (on) => { titleForm.hidden = !on; link.hidden = on; titleButton.hidden = on; titleStatus.textContent = ''; if (on) { titleInput.value = entry.customTitle || ''; titleInput.focus(); titleInput.select(); } };
+          titleButton.addEventListener('click', () => editTitle(true));
           titleCancel.addEventListener('click', () => editTitle(false));
           titleInput.addEventListener('keydown', (event) => { if (event.key === 'Escape') { event.preventDefault(); editTitle(false); } });
           head.insertBefore(titleForm, link);
