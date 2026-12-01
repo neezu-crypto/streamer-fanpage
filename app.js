@@ -13633,6 +13633,7 @@ function showStartupError(error) {
     || error.code === 'not-found'
     || /인증된 스트리머 팬페이지를 찾을 수 없습니다|팬페이지를 찾을 수 없습니다/.test(error.message || '')
   );
+  $('startupCover').classList.remove('hidden'); // 검색 화면에서 넘어온 경우에도 안내가 보이게
   $('startupCover').classList.add('is-error');
   $('startupCover').classList.toggle('is-not-found', isStreamerNotFound);
   $('startupTitle').textContent = isStreamerNotFound ? '팬페이지를 찾을 수 없어요' : '페이지를 불러오지 못했어요';
