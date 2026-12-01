@@ -9426,7 +9426,10 @@ function renderCommentUpSection(page) {
         const fallbackTitle = (visibility) => `${visibility === 'fan' ? '애청자 게시글' : '게시글'}${stationOf() ? ` · ${stationOf()}` : ''}`;
         const head = document.createElement('div'); head.className = 'comment-up-card-head';
         const link = document.createElement('a'); link.className = 'comment-up-title'; link.href = entry.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
-        link.title = 'SOOP 원본 게시글을 새 창으로 열어요'; link.textContent = `${fallbackTitle(entry.visibility)} ↗`;
+        //  애청자 게시글은 SOOP가 제목을 주지 않아 스트리머가 붙인 제목(customTitle)을 먼저 쓴다(2026-12-02)
+        const titleOf = (soopTitle, visibility) => entry.customTitle || soopTitle || fallbackTitle(visibility);
+        link.title = 'SOOP 원본 게시글을 새 창으로 열어요'; link.textContent = `${titleOf('', entry.visibility)} ↗`;
+        let lastSoopTitle = '';
         const check = document.createElement('button'); check.type = 'button'; check.className = 'comment-up-icon';
         check.textContent = '↻';
         check.title = '원본 게시글의 전체 댓글을 다시 확인해요(로그인 필요)'; check.setAttribute('aria-label', '새로고침');
@@ -9484,9 +9487,10 @@ function renderCommentUpSection(page) {
           check.disabled = true; check.classList.add('is-busy'); if (!lastComments) resultText.textContent = '전체 댓글을 확인하고 있어요.';
           try {
             const result = (await callCommentUp({ action: 'check', streamerId: page.streamer.id, id: entry.id })).data;
-            link.textContent = `${result.title || fallbackTitle(result.visibility)} ↗`;
+            lastSoopTitle = result.title || '';
+            link.textContent = `${titleOf(lastSoopTitle, result.visibility)} ↗`;
             lastComments = result.comments; renderResult();
-            overlayPanel?._titled(entry.id, result.title);
+            overlayPanel?._titled(entry.id, entry.customTitle || result.title);
             if (result.overlayCheckedAt) { overlayPanel?._checked(result.overlayCheckedAt, result.overlayQr || null); showQrNote(result.overlayQr || null); }
           } catch (error) { resultText.textContent = error.message || '댓글을 확인하지 못했어요.'; }
           finally { check.disabled = false; check.classList.remove('is-busy'); }
@@ -9498,7 +9502,27 @@ function renderCommentUpSection(page) {
           const menuBox = document.createElement('div'); menuBox.className = 'comment-up-menu-box';
           const goalButton = document.createElement('button'); goalButton.type = 'button'; goalButton.textContent = '목표 수정'; goalButton.title = '목표 등수·UP 바꾸기';
           const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'is-danger'; remove.textContent = '삭제'; remove.title = '이 게시글을 목록에서 삭제';
-          menuBox.append(goalButton, remove); menu.append(menuSummary, menuBox); head.append(menu);
+          const titleButton = document.createElement('button'); titleButton.type = 'button'; titleButton.textContent = '제목 지정'; titleButton.title = '애청자 게시글에 보일 제목 붙이기';
+          menuBox.append(...(entry.visibility === 'fan' ? [titleButton] : []), goalButton, remove); menu.append(menuSummary, menuBox); head.append(menu);
+          const titleForm = document.createElement('form'); titleForm.className = 'comment-up-goal-form comment-up-title-form'; titleForm.hidden = true;
+          const titleInput = document.createElement('input'); titleInput.type = 'text'; titleInput.maxLength = 60; titleInput.placeholder = '제목 (비우면 기본 표시)'; titleInput.value = entry.customTitle || ''; titleInput.setAttribute('aria-label', '게시글 제목');
+          const titleSave = document.createElement('button'); titleSave.type = 'submit'; titleSave.className = 'button button-primary'; titleSave.textContent = '제목 저장';
+          const titleStatus = document.createElement('span'); titleStatus.setAttribute('role', 'status');
+          titleForm.append(titleInput, titleSave, titleStatus);
+          titleButton.addEventListener('click', () => { menu.open = false; titleForm.hidden = !titleForm.hidden; if (!titleForm.hidden) titleInput.focus(); });
+          titleForm.addEventListener('submit', async event => {
+            event.preventDefault();
+            titleSave.disabled = true; titleStatus.textContent = '저장하고 있어요.';
+            try {
+              const saved = (await callCommentUp({ action: 'title', streamerId: page.streamer.id, id: entry.id, title: titleInput.value })).data;
+              entry.customTitle = saved.customTitle || '';
+              link.textContent = `${titleOf(lastSoopTitle, entry.visibility)} ↗`;
+              overlayPanel?._titled(entry.id, entry.customTitle || lastSoopTitle);
+              titleStatus.textContent = ''; titleForm.hidden = true;
+            } catch (error) { titleStatus.textContent = error.message || '제목을 저장하지 못했어요.'; }
+            finally { titleSave.disabled = false; }
+          });
+          card.insertBefore(titleForm, actions);
           document.addEventListener('click', event => { if (menu.open && !menu.contains(event.target)) menu.open = false; });
           const goalForm = document.createElement('form'); goalForm.className = 'comment-up-goal-form'; goalForm.hidden = true;
           const [goalRank, goalUp] = commentUpGoalInputs(entry);
