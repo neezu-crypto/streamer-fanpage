@@ -2044,7 +2044,7 @@ dialog.weekly-template-preview-dialog{width:min(1100px,calc(100% - 32px));max-wi
 .tg-care{--tg-accent:var(--doodle-accent,var(--kawaii-accent,var(--pink)));--tg-accent-2:var(--doodle-accent-deep,var(--kawaii-accent-deep,var(--lav,var(--tg-accent))));--ink:#28253e;--muted:#7c7a8b;--card:#fffdfa;--violet:var(--tg-accent);--coral:var(--tg-accent);--shadow:0 14px 40px #0002;display:grid;gap:12px;min-width:0}
 .tg-care .tg-stage{--line:color-mix(in srgb,var(--tg-accent) 30%,transparent);min-height:min(56vh,480px)}
 /* 2026-12-02: 펫 무대 높이 키움 — 방 그림(1585×992, 1.6:1)이 위아래로 덜 잘리게 가로 폭 기준 1.6:1, 화면 높이 72% 상한 */
-@media(min-width:561px){.tg-care .tg-care-stage{aspect-ratio:1.6/1;min-height:min(480px,56vh);max-height:min(72vh,680px)}}
+@media(min-width:561px){.tg-care .tg-care-stage{width:100%;box-sizing:border-box;justify-self:stretch;aspect-ratio:1.6/1;min-height:min(480px,56vh);max-height:min(72vh,680px)}} /* 높이 상한에 걸려도 너비는 꽉 채움(가운데 쏠림 방지) */
 .tg-care-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}.tg-care-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;flex:1 1 auto;min-width:0}.tg-care-name{font-size:1.15rem}.tg-care-chip{padding:3px 10px;border-radius:999px;font-size:.85rem;background:color-mix(in srgb,var(--tg-accent) 16%,transparent);border:1px solid color-mix(in srgb,var(--tg-accent) 35%,transparent)}
 .tg-care-picker{display:flex;flex-wrap:wrap;gap:6px}.tg-care-pick{padding:5px 12px;border-radius:999px;border:1px solid color-mix(in srgb,var(--tg-accent) 40%,transparent);background:transparent;color:inherit}.tg-care-pick[aria-checked=true]{background:var(--tg-accent);color:#fff;border-color:var(--tg-accent)}
 .tg-care-icon-btn{width:40px;height:40px;border-radius:50%;border:1px solid color-mix(in srgb,var(--tg-accent) 45%,transparent);background:color-mix(in srgb,var(--tg-accent) 12%,transparent);color:inherit;font-size:1.1rem;line-height:1}.tg-care-icon-btn:hover{background:color-mix(in srgb,var(--tg-accent) 24%,transparent)}
@@ -2139,7 +2139,9 @@ body.fanpage-layout-three-active #fanPageView.fanpage-layout-3 .tg-care .tg-care
 .tg-care-rename{color:inherit;text-decoration:none;cursor:pointer}.tg-care-rename:hover{text-decoration:underline}
 .tg-shop-dialog{width:min(620px,94vw);overflow:auto}
 .tg-shop-dialog .tg-gem-shop-gems,.tg-shop-dialog .tg-gem-shop-state,.tg-shop-dialog .tg-gem-shop-foot{font-size:13px;line-height:1.6;margin:6px 0}
-.tg-shop-dialog .tg-shop-world{font-size:13px}
+.tg-shop-dialog .tg-shop-world{display:flex;align-items:center;justify-content:center;gap:6px;width:fit-content;min-height:40px;margin:4px auto 0;padding:8px 18px;box-sizing:border-box;border-radius:999px;background:#fff;border:1px solid color-mix(in srgb,var(--tg-accent,#e58fb0) 45%,transparent);box-shadow:0 1px 0 color-mix(in srgb,var(--tg-accent,#e58fb0) 30%,transparent);color:inherit;font-size:13px;font-weight:700;text-decoration:none}
+.tg-shop-dialog .tg-shop-world:hover{background:color-mix(in srgb,var(--tg-accent,#e58fb0) 12%,#fff)}
+.tg-shop-dialog .tg-shop-world:focus-visible{outline:2px solid var(--tg-accent,#e58fb0);outline-offset:2px} /* 2026-12-02: 링크 → 버튼 모양 */
 
 /* 하단 저작권 표시(2026-11-14) */
 .footer-copyright{display:inline-block;margin-top:4px;font-size:9px;letter-spacing:.02em;opacity:.7}
