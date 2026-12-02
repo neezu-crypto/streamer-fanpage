@@ -5284,3 +5284,8 @@ body.fanpage-layout-three-active #fanPageView.fanpage-layout-3 [data-reveal="sho
     flex: 0 0 auto !important; width: auto !important; min-width: 88px !important; padding-inline: 14px !important; scroll-snap-align: center; white-space: nowrap !important;
   }
 }
+
+/*  2026-12-02 디자인 3: 빠른 이동 티켓 그림은 버튼보다 좁아서 긴 이름이 티켓 밖으로 나갔다. 글자 영역을 티켓 안쪽으로 줄인다. */
+body.fanpage-layout-three-active #fanPageView.fanpage-layout-3 .fan-quick-link .fan-quick-label { box-sizing: border-box !important; padding-inline: 22px !important; }
+/*  2026-12-02 디자인 3: 보석 상점 칩에 전역 손그림 버튼 그림·그림자가 남아 다른 칩(마을 나가기)과 달라 보였다. 같은 흰 칩으로 맞춘다. */
+body.fanpage-layout-three-active .tg-care-meta .tg-care-shop-btn { background: #fff !important; background-image: none !important; border: 1px solid color-mix(in srgb, var(--tg-accent) 45%, transparent) !important; border-radius: 999px !important; box-shadow: 0 1px 0 color-mix(in srgb, var(--tg-accent) 30%, transparent) !important; filter: none !important; min-height: 28px !important; padding: 3px 11px !important; color: #4a3a2e !important; }

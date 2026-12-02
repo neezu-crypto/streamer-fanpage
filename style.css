@@ -2662,7 +2662,8 @@ html.intro-present-open,html.intro-present-open body{overflow:hidden}
 .best-check-refresh:disabled { opacity: .5; cursor: default; }
 .best-check-retention { display: grid; gap: 6px; margin-top: 4px; }
 .best-check-retention-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.best-check-retention select, .best-check-retention input { font: inherit; font-size: 13px; padding: 6px 8px; border-radius: 10px; border: 1px solid rgba(127,127,127,.35); background: rgba(255,255,255,.7); color: inherit; }
+.best-check-retention select, .best-check-retention input { font: inherit; font-size: 13px; padding: 6px 8px; border-radius: 10px; border: 1px solid rgba(127,127,127,.35); background: rgba(127,127,127,.14); color: inherit; color-scheme: light dark; /* 2026-12-02: 어두운 디자인에서 흰 바탕+흰 글씨로 안 보이던 문제 */ }
+.best-check-retention select option { color: #3f3340; background: #fff; }
 .best-check-retention input { width: 88px; }
 .best-check-unit { font-size: 12px; opacity: .7; }
 .best-detail-overlay { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; padding: 16px; background: rgba(20,16,24,.45); }
@@ -2678,3 +2679,5 @@ html.intro-present-open,html.intro-present-open body{overflow:hidden}
 .streamer-card-unverified{display:inline-block;margin-left:4px;padding:1px 6px;border-radius:999px;background:#efe9f2;color:#6d5f76;font-size:11px;font-weight:600;vertical-align:middle}
 
 .tg-care-meta .tg-care-gem-tip{position:relative;cursor:help}.tg-care-gem-tip::after{content:attr(data-tip);position:absolute;left:50%;top:calc(100% + 8px);transform:translateX(-50%);z-index:30;width:max-content;max-width:min(300px,86vw);padding:9px 12px;border-radius:12px;background:#4a3a2e;color:#fff;font-size:.8rem;line-height:1.5;white-space:pre-line;text-align:left;box-shadow:0 6px 18px rgba(0,0,0,.18);opacity:0;visibility:hidden;pointer-events:none;transition:none}.tg-care-gem-tip:hover::after,.tg-care-gem-tip:focus-visible::after,.tg-care-gem-tip:focus::after{opacity:1;visibility:visible}
+/* 2026-12-02: 흰 바탕 동작 칩·이름표는 어두운 디자인(2)에서도 글씨가 보이게 글자색을 고정 */
+.tg-care-meta .tg-care-shop-btn,.tg-care-meta .tg-care-world,.tg-care-meta .tg-care-rename,.tg-care-meta .tg-care-name{color:#4a3a2e}
