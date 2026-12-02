@@ -2043,6 +2043,8 @@ dialog.weekly-template-preview-dialog{width:min(1100px,calc(100% - 32px));max-wi
 /* 다마고치 돌봄(3-C): 상점 무대 CSS를 쓰되 색은 팬페이지 테마 강조색을 따른다 */
 .tg-care{--tg-accent:var(--doodle-accent,var(--kawaii-accent,var(--pink)));--tg-accent-2:var(--doodle-accent-deep,var(--kawaii-accent-deep,var(--lav,var(--tg-accent))));--ink:#28253e;--muted:#7c7a8b;--card:#fffdfa;--violet:var(--tg-accent);--coral:var(--tg-accent);--shadow:0 14px 40px #0002;display:grid;gap:12px;min-width:0}
 .tg-care .tg-stage{--line:color-mix(in srgb,var(--tg-accent) 30%,transparent);min-height:min(56vh,480px)}
+/* 2026-12-02: 펫 무대 높이 키움 — 방 그림(1585×992, 1.6:1)이 위아래로 덜 잘리게 가로 폭 기준 1.6:1, 화면 높이 72% 상한 */
+@media(min-width:561px){.tg-care .tg-care-stage{aspect-ratio:1.6/1;min-height:min(480px,56vh);max-height:min(72vh,680px)}}
 .tg-care-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}.tg-care-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;flex:1 1 auto;min-width:0}.tg-care-name{font-size:1.15rem}.tg-care-chip{padding:3px 10px;border-radius:999px;font-size:.85rem;background:color-mix(in srgb,var(--tg-accent) 16%,transparent);border:1px solid color-mix(in srgb,var(--tg-accent) 35%,transparent)}
 .tg-care-picker{display:flex;flex-wrap:wrap;gap:6px}.tg-care-pick{padding:5px 12px;border-radius:999px;border:1px solid color-mix(in srgb,var(--tg-accent) 40%,transparent);background:transparent;color:inherit}.tg-care-pick[aria-checked=true]{background:var(--tg-accent);color:#fff;border-color:var(--tg-accent)}
 .tg-care-icon-btn{width:40px;height:40px;border-radius:50%;border:1px solid color-mix(in srgb,var(--tg-accent) 45%,transparent);background:color-mix(in srgb,var(--tg-accent) 12%,transparent);color:inherit;font-size:1.1rem;line-height:1}.tg-care-icon-btn:hover{background:color-mix(in srgb,var(--tg-accent) 24%,transparent)}
@@ -2058,6 +2060,8 @@ dialog.weekly-template-preview-dialog{width:min(1100px,calc(100% - 32px));max-wi
 .tg-care-starter .tg-color-row{display:flex;flex-wrap:wrap;gap:6px}
 .tg-care-starter .tg-input{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid rgba(118,76,55,.25);font:inherit;background:#fff;color:#3b2a20}
 .tg-care-starter-status{margin:0;min-height:1.2em;font-size:.82rem;color:#6b4f3c}
+/* 2026-12-02: 첫 분양 이름·색 정하기 — 펫 무대 안쪽 가운데 카드 */
+.tg-care-showcase .tg-care-starter.is-on-stage{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:5;width:min(340px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;box-sizing:border-box;background:rgba(255,250,243,.94);box-shadow:0 10px 28px rgba(80,50,30,.18);backdrop-filter:blur(2px)}
 /* 2026-11-19 분양 전 미리보기 진열장: 보기 전용(누르기·도구 반응 없음) */
 .tg-care-showcase{position:relative;justify-self:stretch;margin:0;padding:12px 12px 10px;border-radius:18px;background:radial-gradient(circle at 50% 38%,#fffdf9,#fbe8d4 70%);border:1px solid rgba(118,76,55,.14);display:grid;justify-items:center;gap:6px;max-width:360px}
 .tg-care-showcase-pet{width:min(220px,58vw);aspect-ratio:1250/1100;pointer-events:none;user-select:none}
@@ -2116,7 +2120,22 @@ body.fanpage-layout-three-active #fanPageView.fanpage-layout-3 .tg-care .tg-care
 .comment-up-overlay-note{margin:0;font-size:12px;line-height:1.6;opacity:.85}
 
 /* 다마고치 보석 상점 창 틀(2026-11-14). 카드·미리보기는 상점 저장소 tamagotchi.css(공용) */
-.tg-care-shop-btn{cursor:pointer;border:0;font:inherit}
+.tg-care-shop-btn{cursor:pointer}
+/* 2026-12-02: 상단 칩 통일 — 정보 칩(유대감·금고)과 동작 칩(상점·마을·이름)을 같은 크기·테두리로, 동작 칩만 흰 바탕+눌림 표시 */
+.tg-care-meta .tg-care-chip{display:inline-flex;align-items:center;gap:4px;min-height:28px;box-sizing:border-box;padding:3px 11px;font:inherit;font-size:.85rem;line-height:1.2;color:inherit;text-decoration:none;white-space:nowrap}
+.tg-care-meta .tg-care-shop-btn,.tg-care-meta .tg-care-world,.tg-care-meta .tg-care-rename{background:#fff;border:1px solid color-mix(in srgb,var(--tg-accent) 45%,transparent);box-shadow:0 1px 0 color-mix(in srgb,var(--tg-accent) 30%,transparent);cursor:pointer;transition:background .15s,transform .15s}
+.tg-care-meta .tg-care-shop-btn:hover,.tg-care-meta .tg-care-world:hover,.tg-care-meta .tg-care-rename:hover{background:color-mix(in srgb,var(--tg-accent) 12%,#fff);text-decoration:none;transform:translateY(-1px)}
+.tg-care-meta .tg-care-shop-btn:focus-visible,.tg-care-meta .tg-care-world:focus-visible,.tg-care-meta .tg-care-rename:focus-visible{outline:2px solid var(--tg-accent);outline-offset:2px}
+/* 펫 이름표: 칩 줄 맨 앞의 굵은 이름표 */
+.tg-care-meta .tg-care-name{display:inline-flex;align-items:center;gap:6px;padding:4px 14px 4px 10px;border-radius:999px;background:linear-gradient(135deg,color-mix(in srgb,var(--tg-accent) 28%,#fff),#fff);border:1.5px solid color-mix(in srgb,var(--tg-accent) 55%,transparent);font-size:1.05rem;font-weight:800;letter-spacing:-.01em;box-shadow:0 2px 6px color-mix(in srgb,var(--tg-accent) 22%,transparent)}
+.tg-care-meta .tg-care-name::before{content:'🐾';font-size:.9em}
+.tg-care-meta .tg-care-name:empty{display:none}
+.tg-care-stage .tg-care-train-shortcut{left:auto;right:16px;text-decoration:none;display:inline-flex;align-items:center}
+.tg-care-stage .tg-care-train-shortcut:hover{background:#fff}
+@media(max-width:560px){.tg-care-stage .tg-care-train-text{display:none}} /* 좁은 화면: 말풍선과 겹치지 않게 아이콘만 */
+body.fanpage-layout-three-active #fanPageView.fanpage-layout-3 .tg-care .tg-care-train-shortcut{left:auto!important;right:16px!important}
+@media(max-width:560px){body.fanpage-layout-three-active #fanPageView.fanpage-layout-3 .tg-care .tg-care-train-shortcut{right:auto!important;left:12px!important}}
+@media (prefers-reduced-motion:reduce){.tg-care-meta .tg-care-chip{transition:none}.tg-care-meta .tg-care-chip:hover{transform:none}}
 .tg-care-rename{color:inherit;text-decoration:none;cursor:pointer}.tg-care-rename:hover{text-decoration:underline}
 .tg-shop-dialog{width:min(620px,94vw);overflow:auto}
 .tg-shop-dialog .tg-gem-shop-gems,.tg-shop-dialog .tg-gem-shop-state,.tg-shop-dialog .tg-gem-shop-foot{font-size:13px;line-height:1.6;margin:6px 0}

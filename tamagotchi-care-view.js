@@ -159,7 +159,9 @@ export function mountCareView(container, {
     refs.hospital = el('p', 'tg-hospital-badge'); refs.hospital.hidden = true;
     refs.sound = el('button', 'tg-sound-btn'); refs.sound.type = 'button';
     refs.bubble = el('p', 'tg-bubble', '도구를 골라 돌봐 주세요'); refs.bubble.setAttribute('role', 'status'); refs.bubble.setAttribute('aria-live', 'polite');
-    refs.stage.append(refs.pet, refs.hospital, refs.sound, refs.bubble);
+    //  2026-12-02: 훈련소 바로가기 — 무대 오른쪽 아래(소리 버튼과 같은 모양, 반대편)
+    const train = el('a', 'tg-sound-btn tg-care-train-shortcut', '🎓'); train.append(el('span', 'tg-care-train-text', ' 훈련소 바로가기')); train.setAttribute('aria-label', '훈련소 바로가기'); train.href = TRAIN_URL; train.target = '_blank'; train.rel = 'noopener';
+    refs.stage.append(refs.pet, refs.hospital, refs.sound, train, refs.bubble);
     refs.tools = el('div', 'tg-actions tg-care-tools'); refs.tools.setAttribute('role', 'group'); refs.tools.setAttribute('aria-label', '돌봄 도구');
     refs.stats = el('div', 'tg-care-stats');
     refs.treat = el('div', 'tg-care-treat');
@@ -228,6 +230,8 @@ export function mountCareView(container, {
       const petEl = el('div', 'tg-stage-pet'); stage.append(petEl);
       showcase.append(stage, el('span', 'tg-care-showcase-badge', showPet ? '새 친구' : '미리보기'), el('figcaption', '', '분양받으면 이 방에서 팬들과 함께 돌봐요'));
       box.append(showcase);
+      //  2026-12-02: 첫 분양의 이름·색 정하기는 펫 무대 안쪽 가운데에 띄운다.
+      if (setup) { const form = starterForm(); form.classList.add('is-on-stage'); showcase.append(form); }
       //  2026-11-23: 분양 전에는 펫 모습을 숨기고 방만 보여 준다(펫을 그리지 않음, 빈 자리만 둠).
       //  2026-12-02: 첫 펫 무료 — 처음부터 분양된 것처럼 몽실이를 방에 보여 준다(스트리머는 색·이름만 정하면 된다).
       if (showPet) { petApi = mods.createMongsil(petEl, { color: 'cream', reduced }); } else petEl.style.visibility = 'hidden';
@@ -260,7 +264,7 @@ export function mountCareView(container, {
       }));
       box.append(stats);
     }
-    if (setup) { box.append(starterForm()); root.append(box); return; }
+    if (setup) { if (!box.querySelector('.tg-care-starter')) box.append(starterForm()); root.append(box); return; }
     box.append(el('p', '', text));
     if (openApplication) {
       const app = el('button', 'button', '✎ 다마고치 디자인 신청'); app.type = 'button'; app.addEventListener('click', () => openApplication()); box.append(app);
@@ -527,8 +531,7 @@ export function mountCareView(container, {
     if (end > Date.now()) { say(`${label} 훈련 중이에요 · ${mmss(end - Date.now())} 뒤에 함께할 수 있어요.`); refs.note.replaceChildren(); return; }
     if (canManage) {
       say(`${label}${josa(label)} 아직 배우지 않았어요. 훈련소에서 가르칠 수 있어요.`);
-      const a = el('a', 'tg-care-train-link', '🎓 훈련소에서 가르치기 →'); a.href = TRAIN_URL; a.target = '_blank'; a.rel = 'noopener';
-      refs.note.replaceChildren(a);
+      refs.note.replaceChildren(); // 링크는 무대 오른쪽 아래 "훈련소 바로가기"로 통일(2026-12-02)
     } else say(`${label}${josa(label)} 아직 배우지 않은 재주예요.`);
   }
   // 도구 버튼은 한 번만 만들고, 이후에는 선택·흐림 표시만 바꾼다
