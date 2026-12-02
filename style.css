@@ -2676,3 +2676,5 @@ html.intro-present-open,html.intro-present-open body{overflow:hidden}
 .best-detail > .best-check-refresh { justify-self: end; }
 
 .streamer-card-unverified{display:inline-block;margin-left:4px;padding:1px 6px;border-radius:999px;background:#efe9f2;color:#6d5f76;font-size:11px;font-weight:600;vertical-align:middle}
+
+.tg-care-meta .tg-care-gem-tip{position:relative;cursor:help}.tg-care-gem-tip::after{content:attr(data-tip);position:absolute;left:50%;top:calc(100% + 8px);transform:translateX(-50%);z-index:30;width:max-content;max-width:min(300px,86vw);padding:9px 12px;border-radius:12px;background:#4a3a2e;color:#fff;font-size:.8rem;line-height:1.5;white-space:pre-line;text-align:left;box-shadow:0 6px 18px rgba(0,0,0,.18);opacity:0;visibility:hidden;pointer-events:none;transition:none}.tg-care-gem-tip:hover::after,.tg-care-gem-tip:focus-visible::after,.tg-care-gem-tip:focus::after{opacity:1;visibility:visible}

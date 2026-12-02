@@ -1,7 +1,7 @@
 // 팬페이지 다마고치 탭: 돌봄 화면(3-C). 펫·도구·소리·무대 배치는 상점 모듈을 그대로 불러 쓰고, 스탯은 서버(Care)가 계산한다.
 // 설계: docs/다마고치_3C_팬페이지_돌봄_화면_설계.md
 export const SHOP_BASE = 'https://neezu-crypto.github.io/streamer-game-series-shop/';
-const SHOP_V = '?v=20261202-capefront';
+const SHOP_V = '?v=20261202-cape2';
 export const SEND_EVERY_MS = 6000; // 서버 전송 간격(화면은 예측값으로 바로 반응)
 const REFRESH_MS = 60000; // 다른 팬이 돌본 결과 반영
 const BLOCK_DIM_MS = 10000;
@@ -134,6 +134,10 @@ export function mountCareView(container, {
     refs.picker = el('div', 'tg-care-picker'); refs.picker.setAttribute('role', 'radiogroup'); refs.picker.setAttribute('aria-label', '펫 선택');
     refs.name = el('strong', 'tg-care-name');
     refs.bond = el('span', 'tg-care-chip'); refs.gems = el('span', 'tg-care-chip');
+    // 금고 칩: 마우스를 올리거나(즉시) 눌러 포커스하면 보석 모으는 방법을 보여 준다(서버 tamagotchi-care.js 기준과 같게).
+    refs.gems.classList.add('tg-care-gem-tip'); refs.gems.tabIndex = 0;
+    refs.gems.dataset.tip = '하트 보석 모으는 법\n· 펫을 돌보면 가끔 보석이 나와 금고에 쌓여요(건강 30 이상일 때).\n· 팬 한 명당 하루 3개까지, 유대감 Lv.7부터 4개.\n· 한 번 나오면 10분 뒤부터 다시 나올 수 있어요.\n· 금고는 최대 60개, 보석 상점·병원에서 써요.';
+    refs.gems.setAttribute('aria-label', refs.gems.dataset.tip);
     refs.shopBtn = el('button', 'tg-care-chip tg-care-shop-btn', '🛍️ 보석 상점'); refs.shopBtn.type = 'button';
     refs.shopBtn.addEventListener('click', () => openGemShop());
     // 이름 바꾸기: 해당 팬페이지 인증 스트리머 본인에게만. 결제·확인은 훈련소의 이름 바꾸기 창에서 한다(2026-12-02부터 매번 유료).
