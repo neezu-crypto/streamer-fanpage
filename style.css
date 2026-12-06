@@ -2791,3 +2791,13 @@ button.upbo-summary-card b{display:block;font-size:20px;color:var(--text);line-h
 
 #fanPageView .upbo-roulette-link{margin:8px 0 12px}
 #fanPageView .upbo-roulette-link .profile-link-editor{margin-top:6px}
+
+/* 다마고치 전체화면(2026-12-07) */
+.tg-care.is-fullscreen{box-sizing:border-box;width:100%;height:100%;overflow:auto;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:var(--bg,#fff7fa);display:flex;flex-direction:column;gap:8px}
+.tg-care.is-fullscreen .tg-care-stage{flex:1 1 auto;min-height:0;max-height:none;aspect-ratio:auto}
+.tg-care.is-pseudo-fs{position:fixed;inset:0;z-index:2147483000;height:100dvh}
+html.tg-care-fs-lock,html.tg-care-fs-lock body{overflow:hidden}
+#fanPageView.fanpage-layout-2 .tg-care.is-fullscreen{background:#17131c}
+#fanPageView.fanpage-layout-3 .tg-care.is-fullscreen{background:var(--doodle-paper,#fffdf8)}
+/* 아이폰처럼 가로 고정이 안 되는 기기에서 세로로 들고 있으면 돌려 달라고 안내 */
+@media (orientation:portrait) and (pointer:coarse){.tg-care.is-pseudo-fs::after{content:'📱↻ 가로로 돌리면 더 크게 볼 수 있어요';position:fixed;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);padding:6px 12px;border-radius:999px;background:#000a;color:#fff;font-size:12px;pointer-events:none;z-index:1}}

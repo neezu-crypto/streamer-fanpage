@@ -153,6 +153,11 @@ export function mountCareView(container, {
       const tv = el('button', 'tg-care-icon-btn', '📺'); tv.type = 'button'; tv.title = '방송 오버레이'; tv.setAttribute('aria-label', '방송 오버레이');
       tv.addEventListener('click', () => openOverlayDialog()); head.append(tv);
     }
+    //  2026-12-07 전체화면: 펫 화면(머리말·무대·도구)을 꽉 채운다. 모바일은 가로로 돌린다(안드로이드). 아이폰은 요소 전체화면이 없어 화면 채우기로 대신한다.
+    refs.fsBtn = el('button', 'tg-care-icon-btn tg-care-fs-btn', '⛶'); refs.fsBtn.type = 'button';
+    refs.fsBtn.title = '전체화면'; refs.fsBtn.setAttribute('aria-label', '전체화면');
+    refs.fsBtn.addEventListener('click', () => toggleFullscreen());
+    head.append(refs.fsBtn);
     if (openApplication) {
       const app = el('button', 'tg-care-icon-btn', '✎'); app.type = 'button'; app.title = '다마고치 디자인 신청'; app.setAttribute('aria-label', '다마고치 디자인 신청');
       app.addEventListener('click', () => openApplication()); head.append(app);
@@ -711,6 +716,30 @@ export function mountCareView(container, {
     if (vis) void refresh(); else { void flush(); toolCtl?.clear(); }
   }) : null;
   io?.observe(root);
+  const isMobile = () => !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches) && Math.min(screen.width, screen.height) < 820;
+  function fsActive() { return document.fullscreenElement === root || document.webkitFullscreenElement === root || root.classList.contains('is-pseudo-fs'); }
+  function syncFs() {
+    const on = fsActive();
+    root.classList.toggle('is-fullscreen', on);
+    document.documentElement.classList.toggle('tg-care-fs-lock', root.classList.contains('is-pseudo-fs'));
+    if (refs.fsBtn) { refs.fsBtn.textContent = on ? '✕' : '⛶'; refs.fsBtn.title = on ? '전체화면 닫기' : '전체화면'; refs.fsBtn.setAttribute('aria-label', refs.fsBtn.title); }
+    if (!on) { try { screen.orientation?.unlock?.(); } catch { /* 지원 안 함 */ } }
+    onResize();
+  }
+  async function toggleFullscreen() {
+    if (fsActive()) {
+      if (root.classList.contains('is-pseudo-fs')) root.classList.remove('is-pseudo-fs');
+      else await (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)?.catch?.(() => {});
+      syncFs(); return;
+    }
+    const request = root.requestFullscreen || root.webkitRequestFullscreen;
+    let real = false;
+    if (typeof request === 'function') { try { await request.call(root, { navigationUI: 'hide' }); real = true; } catch { real = false; } }
+    if (!real) root.classList.add('is-pseudo-fs');
+    if (isMobile() && real) { try { await screen.orientation?.lock?.('landscape'); } catch { /* 가로 고정 미지원 브라우저 */ } }
+    syncFs();
+  }
+  document.addEventListener('fullscreenchange', syncFs); document.addEventListener('webkitfullscreenchange', syncFs);
   let resizeTimer = 0;
   function onResize() { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => scene?.relayout(), 200); }
 
@@ -721,7 +750,7 @@ export function mountCareView(container, {
     destroy() {
       destroyed = true; clearTimeout(unlockTimer); void flush(); io?.disconnect();
       clearInterval(refreshTimer); clearTimeout(sendTimer); cancelAnimationFrame(animFrame);
-      document.removeEventListener('visibilitychange', onVisibility); window.removeEventListener('pagehide', onPageHide); window.removeEventListener('resize', onResize);
+      document.removeEventListener('fullscreenchange', syncFs); document.removeEventListener('webkitfullscreenchange', syncFs); document.documentElement.classList.remove('tg-care-fs-lock'); document.removeEventListener('visibilitychange', onVisibility); window.removeEventListener('pagehide', onPageHide); window.removeEventListener('resize', onResize);
       sound?.stopAll(); toolCtl?.destroy(); petApi?.destroy(); scene?.destroy();
     },
   };
