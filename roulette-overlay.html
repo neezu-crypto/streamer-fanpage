@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>후원 룰렛 방송 화면 (준비중)</title>
+<style>
+  html,body{margin:0;background:transparent;font-family:system-ui,"Apple SD Gothic Neo",sans-serif;color:#fff;overflow:hidden}
+  body.preview{background:#1d1b2b}
+  #stage{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:14px}
+  #wheelWrap{position:relative;width:360px;height:360px}
+  #wheel{width:100%;height:100%}
+  #pin{position:absolute;left:50%;top:-6px;transform:translateX(-50%);width:0;height:0;border:16px solid transparent;border-top:28px solid #ffd54a;filter:drop-shadow(0 2px 3px #0008)}
+  #donor{font-size:22px;font-weight:800;text-shadow:0 2px 4px #000}
+  #result{min-height:40px;font-size:28px;font-weight:900;text-shadow:0 2px 6px #000}
+  #result.rare{color:#ffd54a}
+  #cards{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:620px}
+  .card{padding:6px 10px;border-radius:8px;background:#ffffff22;font-weight:700;animation:flip .4s ease both}
+  .card.rare{background:#ffd54a;color:#3b2a00}.card.miss{opacity:.55}
+  @keyframes flip{from{transform:rotateY(90deg)}to{transform:none}}
+  #panel{position:fixed;left:12px;top:12px;display:none;gap:8px;align-items:center;flex-wrap:wrap;background:#0008;padding:10px;border-radius:10px;font-size:14px}
+  body.preview #panel{display:flex}
+  #badge{position:fixed;right:12px;top:12px;padding:4px 10px;border-radius:999px;background:#f59e0b;color:#000;font-weight:800;font-size:13px}
+  @media (prefers-reduced-motion: reduce){.card{animation:none}}
+</style>
+</head>
+<body>
+<div id="badge">준비중 · 미리보기</div>
+<div id="panel">
+  <button data-n="33">가짜 후원 33개</button>
+  <button data-n="330">가짜 후원 330개</button>
+  <label>소리 <input id="vol" type="range" min="0" max="100" value="40"> <span id="volText">40%</span></label>
+</div>
+<div id="stage">
+  <div id="donor"></div>
+  <div id="wheelWrap"><canvas id="wheel" width="720" height="720"></canvas><div id="pin"></div></div>
+  <div id="result"></div>
+  <div id="cards"></div>
+</div>
+<script>
+/* 후원 룰렛 방송 화면(2026-12-07, 준비중). 숲 후원 연동 승인 전이라 미리보기(가짜 후원)만 된다.
+   실제 운영에선 서버가 결과를 정하고 이 화면은 보여주기만 한다. */
+(() => {
+  'use strict';
+  const params = new URLSearchParams(location.search);
+  document.body.classList.toggle('preview', params.get('preview') === '1');
+  /* 미리보기용 예시 룰렛(설정 저장값 읽기는 연동 때 붙인다) */
+  const group = { entries: [
+    { name: '애교 한 번', percent: 30 }, { name: '노래 한 곡', percent: 20 },
+    { name: '체키 방셀', percent: 3, rare: true }, { name: '꽝', percent: 47, miss: true },
+  ] };
+  const colors = ['#7c5cff', '#22c55e', '#f59e0b', '#ef4444', '#06b6d4', '#ec4899'];
+  /* 소리: 실제 크기 = 설정 × 0.5(100%여도 원본의 절반), 기본 40% */
+  const VOL_KEY = 'fanpage.roulette.volume';
+  const vol = document.getElementById('vol'); const volText = document.getElementById('volText');
+  const savedVol = Number(localStorage.getItem(VOL_KEY));
+  vol.value = Number.isFinite(savedVol) && localStorage.getItem(VOL_KEY) !== null ? Math.min(100, Math.max(0, savedVol)) : 40;
+  let ctx = null; let master = null; const buffers = {};
+  const applyVol = () => { volText.textContent = `${vol.value}%`; if (master) master.gain.value = (vol.value / 100) * 0.5; };
+  vol.addEventListener('input', () => { localStorage.setItem(VOL_KEY, vol.value); applyVol(); });
+  async function audio() {
+    if (!ctx) {
+      ctx = new AudioContext(); master = ctx.createGain(); master.connect(ctx.destination); applyVol();
+      await Promise.all(['start', 'win', 'win-rare', 'miss', 'flip'].map(async (name) => {
+        try { buffers[name] = await ctx.decodeAudioData(await (await fetch(`assets/roulette/sfx/roulette-${name}.mp3`)).arrayBuffer()); } catch (_) {}
+      }));
+    }
+    if (ctx.state === 'suspended') await ctx.resume();
+  }
+  function play(name) { if (!ctx || !buffers[name]) return; const s = ctx.createBufferSource(); s.buffer = buffers[name]; s.connect(master); s.start(); }
+  function tick() {
+    if (!ctx) return; const o = ctx.createOscillator(); const g = ctx.createGain();
+    o.frequency.value = 1400; g.gain.setValueAtTime(0.15, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.04);
+    o.connect(g); g.connect(master); o.start(); o.stop(ctx.currentTime + 0.05);
+  }
+  const canvas = document.getElementById('wheel'); const c2 = canvas.getContext('2d');
+  const total = group.entries.reduce((a, e) => a + e.percent, 0);
+  function draw(angle) {
+    const r = 350; c2.clearRect(0, 0, 720, 720); c2.save(); c2.translate(360, 360); c2.rotate(angle);
+    let a0 = 0;
+    group.entries.forEach((e, i) => {
+      const a1 = a0 + (e.percent / total) * Math.PI * 2;
+      c2.beginPath(); c2.moveTo(0, 0); c2.arc(0, 0, r, a0, a1); c2.closePath();
+      c2.fillStyle = e.miss ? '#444' : e.rare ? '#ffd54a' : colors[i % colors.length]; c2.fill();
+      c2.strokeStyle = '#0006'; c2.lineWidth = 4; c2.stroke();
+      c2.save(); c2.rotate((a0 + a1) / 2); c2.fillStyle = e.rare ? '#3b2a00' : '#fff'; c2.font = 'bold 30px system-ui'; c2.textAlign = 'right';
+      c2.fillText(e.name, r - 24, 10); c2.restore(); a0 = a1;
+    });
+    c2.restore();
+  }
+  draw(0);
+  function pick() {
+    let n = Math.random() * total;
+    for (const e of group.entries) { n -= e.percent; if (n < 0) return e; }
+    return group.entries[group.entries.length - 1];
+  }
+  /* 바늘(위쪽, -90도)에 고른 칸 가운데가 오도록 회전 각을 구한다 */
+  function targetAngle(entry) {
+    let a0 = 0;
+    for (const e of group.entries) { const span = (e.percent / total) * Math.PI * 2; if (e === entry) return -Math.PI / 2 - (a0 + span / 2); a0 += span; }
+    return 0;
+  }
+  let angle = 0;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function spinTo(entry, duration) {
+    return new Promise((done) => {
+      const from = angle; const base = targetAngle(entry);
+      let to = base; while (to < from + Math.PI * 2 * (reduce ? 1 : 5)) to += Math.PI * 2;
+      const t0 = performance.now(); let lastSeg = -1;
+      const step = (now) => {
+        const t = Math.min(1, (now - t0) / duration); const k = 1 - Math.pow(1 - t, 3);
+        angle = from + (to - from) * k; draw(angle);
+        const seg = Math.floor(angle / (Math.PI / 8)); if (seg !== lastSeg) { lastSeg = seg; tick(); }
+        if (t < 1) requestAnimationFrame(step); else done();
+      };
+      requestAnimationFrame(step);
+    });
+  }
+  const queue = []; let busy = false;
+  async function run() {
+    if (busy || !queue.length) return; busy = true;
+    const { nickname, fanId, spins } = queue.shift();
+    const result = document.getElementById('result'); const cards = document.getElementById('cards');
+    document.getElementById('donor').textContent = `${nickname}(${fanId}) 님 ${spins}회`;
+    result.textContent = ''; result.className = ''; cards.textContent = '';
+    const picks = Array.from({ length: spins }, pick);
+    play('start');
+    if (spins <= 5) {
+      for (const e of picks) {
+        await spinTo(e, spins === 1 ? 4000 : 1800);
+        result.textContent = e.name; result.className = e.rare ? 'rare' : '';
+        play(e.miss ? 'miss' : e.rare ? 'win-rare' : 'win');
+        await new Promise((r) => setTimeout(r, 900));
+      }
+    } else {
+      await spinTo(picks[picks.length - 1], 2500);
+      for (const e of picks) {
+        const el = document.createElement('div'); el.className = `card${e.rare ? ' rare' : ''}${e.miss ? ' miss' : ''}`; el.textContent = e.name;
+        cards.append(el); play('flip'); await new Promise((r) => setTimeout(r, 220));
+      }
+      const best = picks.find((e) => e.rare) || picks.find((e) => !e.miss);
+      play(best ? (best.rare ? 'win-rare' : 'win') : 'miss');
+      result.textContent = `당첨 ${picks.filter((e) => !e.miss).length}개`;
+    }
+    await new Promise((r) => setTimeout(r, 2500));
+    busy = false; run();
+  }
+  document.querySelectorAll('#panel button').forEach((b) => b.addEventListener('click', async () => {
+    await audio();
+    const n = Number(b.dataset.n);
+    queue.push({ nickname: '미리보기팬', fanId: 'preview_fan', spins: n === 330 ? 11 : 1 }); run();
+  }));
+})();
+</script>
+</body>
+</html>
