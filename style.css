@@ -2690,7 +2690,7 @@ html.intro-present-open,html.intro-present-open body{overflow:hidden}
 .upbo-undo-bar{justify-content:space-between;background:#ff8fb122}
 .upbo-check{display:inline-flex;align-items:center;gap:4px;font-size:.85rem;white-space:nowrap}
 .upbo-record-check{flex:none;width:18px;height:18px}
-.upbo-record-row.is-done{opacity:.62}
+.upbo-record-row.is-done>:not(.upbo-row-actions){opacity:.62}
 .upbo-status-chip{display:inline-block;width:max-content;padding:1px 8px;border-radius:999px;font-size:.75rem;background:#ffffff14}
 .upbo-status-chip.is-doing{background:#3b82f633}.upbo-status-chip.is-done{background:#22c55e33}
 .upbo-board-link{text-decoration:none}
@@ -2785,3 +2785,6 @@ button.upbo-summary-card b{display:block;font-size:20px;color:var(--text);line-h
 #fanPageView.fanpage-layout-3 .upbo-row-menu-list{border:2px solid var(--doodle-ink);background:var(--doodle-paper)}
 .upbo-row-menu-list .upbo-danger-button{color:#f87171}
 @media(max-width:560px){.upbo-summary{grid-template-columns:repeat(2,1fr)}.upbo-col-head{display:none}.upbo-roulette-entry input[type=text]{min-width:100%}}
+
+/* ⋯ 메뉴 항목은 디자인 버튼 모양을 쓰지 않는다 */
+#fanPageView .upbo-row-menu-list .button{border:0!important;box-shadow:none!important;background:transparent;border-radius:7px;transform:none!important}

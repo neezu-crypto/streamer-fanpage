@@ -2127,8 +2127,8 @@ async function setUpboRecordStatus(page, recordIds, status, isUndo = false) {
     state.recordSelected && state.recordSelected.clear();
     state.summary = null;
     if (!isUndo) {
-      state.statusUndo = { ids: [...changed], status, previous, until: Date.now() + 5000 };
-      setTimeout(() => { if (state.statusUndo && state.statusUndo.until <= Date.now()) { state.statusUndo = null; refreshUpboSection(page.streamer.id); } }, 5100);
+      state.statusUndo = { ids: [...changed], status, previous, until: Date.now() + 10000 };
+      setTimeout(() => { if (state.statusUndo && state.statusUndo.until <= Date.now()) { state.statusUndo = null; refreshUpboSection(page.streamer.id); } }, 10100);
     } else state.statusUndo = null;
   } catch (error) {
     showToast(error.message || '상태를 바꾸지 못했어요.');
@@ -5523,6 +5523,9 @@ function renderFanPage(page, options = {}) {
   $('calendarSection')?._cleanupWeeklyScheduleViewport?.();
   stockPriceSparklineRequest += 1;
   if (designPreview && designPreview.streamerId !== String(page.streamer.id)) stopDesignPreview();
+  //  관리자 점검용(2026-12-07): ?designcheck=1~5 이면 저장하지 않고 이 화면에서만 그 디자인으로 그린다(메모리 값만 바꿈).
+  const designCheck = isAdminUser === true ? Number(new URLSearchParams(location.search).get('designcheck')) : 0;
+  if ([1, 2, 3, 4, 5].includes(designCheck) && page.profile) page.profile.layoutDesign = designCheck;
   currentPage = page;
   publishFanpageEmoteContext(page);
   const view = $('fanPageView');
