@@ -2164,13 +2164,30 @@ function renderUpboRouletteSettings(page, state) {
   const rerender = () => refreshUpboSection(page.streamer.id);
   const top = document.createElement('div'); top.className = 'upbo-manager-actions';
   const hasLink = !!String(page.profile && page.profile.rouletteUrl || '').trim();
-  const importButton = upboButton('⬇ 위플랩에서 확률 가져오기', 'upbo-small-button', () => importUpboRouletteConfig(page));
-  importButton.disabled = !hasLink || state.saving;
-  importButton.title = hasLink ? '프로필의 위플랩 공개 링크에서 확률을 한 번 복사해요(이후 자동으로 바뀌지 않아요).' : '프로필 설정에 위플랩 공개 룰렛 링크를 먼저 등록해 주세요.';
+  //  링크가 없어도 버튼은 항상 누를 수 있다: 누르면 아래에 링크 등록 칸을 열고, 저장하면 바로 이어서 가져온다.
+  const importButton = upboButton(state.importing ? '⏳ 위플랩에서 가져오는 중…' : '⬇ 위플랩에서 확률 가져오기', 'upbo-small-button', () => {
+    if (hasLink) { importUpboRouletteConfig(page); return; }
+    if (!page.isOwner) { showToast('페이지 주인이 위플랩 공개 룰렛 링크를 먼저 등록해야 해요.'); return; }
+    state.rouletteLinkOpen = true; rerender();
+    setTimeout(() => document.querySelector('#upboSection .upbo-roulette-link input')?.focus(), 50);
+  });
+  importButton.disabled = state.saving;
+  importButton.title = '프로필의 위플랩 공개 링크에서 확률을 한 번 복사해요(이후 자동으로 바뀌지 않아요).';
   const preview = document.createElement('a'); preview.className = 'button upbo-small-button';
   preview.href = 'roulette-overlay.html?preview=1'; preview.target = '_blank'; preview.rel = 'noopener';
   preview.textContent = '▶ 방송 화면 미리보기';
   top.append(importButton, preview); panel.append(top);
+  if (!hasLink && state.rouletteLinkOpen && page.isOwner) {
+    const box = document.createElement('div'); box.className = 'upbo-roulette-link';
+    const hint = document.createElement('p'); hint.className = 'upbo-import-note';
+    hint.textContent = '위플랩 공개 룰렛 링크를 등록하면 확률을 바로 가져와요. 링크 없이 아래에 직접 입력해도 돼요.';
+    const editor = createProfileLinkEditor(page, 'rouletteUrl', {
+      label: '위플랩 공개 룰렛 링크', placeholder: 'https://weflab.com/user/아이디',
+      note: '위플랩 룰렛 공개 페이지 주소(weflab.com/user/…)를 붙여 넣어 주세요.', value: '', hasLink: false,
+      onSaved: () => { state.rouletteLinkOpen = false; importUpboRouletteConfig(currentPage || page); },
+    });
+    box.append(hint, editor.element); panel.append(box);
+  }
   if (state.rouletteImportNote) {
     const note = document.createElement('p'); note.className = 'upbo-import-note'; note.textContent = state.rouletteImportNote; panel.append(note);
   }
@@ -2317,7 +2334,7 @@ async function loadUpboRouletteConfig(page) {
 async function importUpboRouletteConfig(page) {
   const state = upboStateFor(page.streamer.id);
   if (state.saving) return;
-  state.saving = true; refreshUpboSection(page.streamer.id);
+  state.saving = true; state.importing = true; refreshUpboSection(page.streamer.id);
   try {
     const result = (await callUpbo({ action: 'importRouletteConfig', streamerId: page.streamer.id })).data;
     const draft = result.draft || { groups: [], tiers: [] };
@@ -2329,10 +2346,12 @@ async function importUpboRouletteConfig(page) {
     if (draft.skippedGroups) notes.push(`숲이 아닌 플랫폼 룰렛 ${draft.skippedGroups}개는 뺐어요.`);
     notes.push('위플랩 확률을 바꾸면 여기서 다시 가져와야 해요.');
     state.rouletteImportNote = notes.join(' ');
+    showToast(`위플랩 룰렛 ${draft.groups.length}개를 가져왔어요. 저장해야 반영돼요.`);
   } catch (error) {
     showToast(error.message || '위플랩 확률을 가져오지 못했어요.');
   } finally {
-    state.saving = false; refreshUpboSection(page.streamer.id);
+    state.saving = false; state.importing = false; refreshUpboSection(page.streamer.id);
+    if (state.rouletteImportNote) setTimeout(() => document.querySelector('#upboSection .upbo-import-note')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50);
   }
 }
 
@@ -7142,6 +7161,7 @@ function createProfileLinkEditor(page, field, options) {
         refreshOgqSection(page.streamer.id);
       }
       showToast('링크를 저장했어요.');
+      if (typeof options.onSaved === 'function') options.onSaved(value);
     } catch (error) {
       status.textContent = error.message || '링크를 저장하지 못했어요.';
       status.classList.add('is-error');

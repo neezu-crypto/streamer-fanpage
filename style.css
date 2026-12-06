@@ -2788,3 +2788,6 @@ button.upbo-summary-card b{display:block;font-size:20px;color:var(--text);line-h
 
 /* ⋯ 메뉴 항목은 디자인 버튼 모양을 쓰지 않는다 */
 #fanPageView .upbo-row-menu-list .button{border:0!important;box-shadow:none!important;background:transparent;border-radius:7px;transform:none!important}
+
+#fanPageView .upbo-roulette-link{margin:8px 0 12px}
+#fanPageView .upbo-roulette-link .profile-link-editor{margin-top:6px}
