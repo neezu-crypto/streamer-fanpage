@@ -734,8 +734,14 @@ export function mountCareView(container, {
     }
     const request = root.requestFullscreen || root.webkitRequestFullscreen;
     let real = false;
-    if (typeof request === 'function') { try { await request.call(root, { navigationUI: 'hide' }); real = true; } catch { real = false; } }
-    if (!real) root.classList.add('is-pseudo-fs');
+    if (typeof request === 'function') {
+      //  진짜 전체화면만 쓴다. 브라우저가 거절하면 화면 채우기로 바꾸지 않고 알려 준다.
+      try { await request.call(root, { navigationUI: 'hide' }); real = true; }
+      catch { if (refs.note) refs.note.textContent = '전체화면을 시작하지 못했어요. 버튼을 한 번 더 눌러 주세요.'; return; }
+    } else {
+      //  아이폰 사파리는 화면 일부의 전체화면을 지원하지 않는다(동영상만 가능) → 이때만 화면 채우기로 대신한다.
+      root.classList.add('is-pseudo-fs');
+    }
     if (isMobile() && real) { try { await screen.orientation?.lock?.('landscape'); } catch { /* 가로 고정 미지원 브라우저 */ } }
     syncFs();
   }
