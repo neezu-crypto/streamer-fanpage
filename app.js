@@ -2178,14 +2178,16 @@ function renderUpboRouletteSettings(page, state) {
   const top = document.createElement('div'); top.className = 'upbo-manager-actions';
   const hasLink = !!String(page.profile && page.profile.rouletteUrl || '').trim();
   //  링크가 없어도 버튼은 항상 누를 수 있다: 누르면 아래에 링크 등록 칸을 열고, 저장하면 바로 이어서 가져온다.
-  const importButton = upboButton(state.importing ? '⏳ 위플랩에서 가져오는 중…' : '⬇ 위플랩에서 확률 가져오기', 'upbo-small-button', () => {
+  const locked = hasLink && draft.autoSync === true;   // 위플랩 자동 맞춤: 칸·확률·단가는 위플랩이 기준
+  const importButton = upboButton(state.importing ? '⏳ 위플랩에서 가져오는 중…' : (locked ? '↻ 위플랩 다시 확인' : '⬇ 위플랩에서 확률 가져오기'), 'upbo-small-button', () => {
+    if (hasLink && locked) { state.rouletteLoaded = false; loadUpboRouletteConfig(page); return; }
     if (hasLink) { importUpboRouletteConfig(page); return; }
     if (!page.isOwner) { showToast('페이지 주인이 위플랩 공개 룰렛 링크를 먼저 등록해야 해요.'); return; }
     state.rouletteLinkOpen = true; rerender();
     setTimeout(() => document.querySelector('#upboSection .upbo-roulette-link input')?.focus(), 50);
   });
   importButton.disabled = state.saving;
-  importButton.title = '프로필의 위플랩 공개 링크에서 확률을 한 번 복사해요(이후 자동으로 바뀌지 않아요).';
+  importButton.title = locked ? '위플랩 공개 룰렛을 지금 다시 읽어 바뀐 내용을 반영해요.' : '프로필의 위플랩 공개 링크에서 확률을 한 번 복사해요.';
   const preview = document.createElement('a'); preview.className = 'button upbo-small-button';
   preview.href = 'roulette-overlay.html?preview=1'; preview.target = '_blank'; preview.rel = 'noopener';
   preview.textContent = '▶ 방송 화면 미리보기';
@@ -2201,7 +2203,22 @@ function renderUpboRouletteSettings(page, state) {
     });
     box.append(hint, editor.element); panel.append(box);
   }
-  if (state.rouletteImportNote) {
+  if (hasLink) {
+    const auto = document.createElement('label'); auto.className = 'upbo-check upbo-auto-sync';
+    const autoBox = document.createElement('input'); autoBox.type = 'checkbox'; autoBox.checked = draft.autoSync === true;
+    autoBox.addEventListener('change', () => { draft.autoSync = autoBox.checked; rerender(); });
+    auto.append(autoBox, document.createTextNode(' 위플랩 자동 맞춤 — 위플랩에서 고치면 칸·확률·연차가 자동으로 바뀌어요'));
+    panel.append(auto);
+    const autoNote = document.createElement('p'); autoNote.className = 'upbo-import-note';
+    autoNote.textContent = locked
+      ? `칸·확률·단가는 위플랩에서 고쳐 주세요. 여기서는 희귀 표시·인증글 링크·'많이 후원해도 돌리기'만 바꿀 수 있어요.${draft.sourceUpdatedAt ? ` (위플랩 수정 ${draft.sourceUpdatedAt})` : ''}`
+      : '자동 맞춤을 끄면 지금 설정을 직접 고칠 수 있어요. 위플랩이 바뀌어도 여기는 그대로예요.';
+    panel.append(autoNote);
+  }
+  if (state.rouletteSyncNote) {
+    const note = document.createElement('p'); note.className = 'upbo-import-note'; note.textContent = state.rouletteSyncNote; panel.append(note);
+  }
+  if (state.rouletteImportNote && !locked) {
     const note = document.createElement('p'); note.className = 'upbo-import-note'; note.textContent = state.rouletteImportNote; panel.append(note);
   }
   const multi = draft.groups.length > 1;
@@ -2210,20 +2227,20 @@ function renderUpboRouletteSettings(page, state) {
     const head = document.createElement('div'); head.className = 'upbo-roulette-group-head';
     const heading = document.createElement('strong');
     heading.textContent = multi ? `1-${groupIndex + 1}. ${group.name}` : '1. 룰렛 칸 (당첨되면 업보로 등록)';
-    const total = group.entries.reduce((sum, entry) => sum + Math.round((Number(entry.percent) || 0) * 10), 0) / 10;
+    const total = group.entries.reduce((sum, entry) => sum + Math.round((Number(entry.percent) || 0) * 100), 0) / 100;
     const sum = document.createElement('span'); sum.className = `upbo-roulette-sum${total === 100 ? '' : ' is-error'}`;
     sum.textContent = total === 100 ? '합계 100% ✓' : `합계 ${total}% — 100%로 맞춰 주세요`;
     head.append(heading, sum);
-    if (total !== 100 && total > 0) {
+    if (total !== 100 && total > 0 && !locked) {
       head.append(upboButton('100%로 맞추기', 'upbo-small-button', () => {
-        group.entries.forEach((entry) => { entry.percent = Math.round((Number(entry.percent) || 0) / total * 1000) / 10; });
-        const diff = Math.round((100 - group.entries.reduce((a, e) => a + e.percent, 0)) * 10) / 10;
+        group.entries.forEach((entry) => { entry.percent = Math.round((Number(entry.percent) || 0) / total * 10000) / 100; });
+        const diff = Math.round((100 - group.entries.reduce((a, e) => a + e.percent, 0)) * 100) / 100;
         const biggest = group.entries.reduce((a, e) => (e.percent > a.percent ? e : a), group.entries[0]);
-        if (biggest) biggest.percent = Math.round((biggest.percent + diff) * 10) / 10;
+        if (biggest) biggest.percent = Math.round((biggest.percent + diff) * 100) / 100;
         rerender();
       }));
     }
-    if (multi) head.append(upboButton('🗑 이 룰렛 삭제', 'upbo-small-button upbo-danger-button', () => {
+    if (multi && !locked) head.append(upboButton('🗑 이 룰렛 삭제', 'upbo-small-button upbo-danger-button', () => {
       draft.groups.splice(groupIndex, 1); draft.tiers = draft.tiers.filter((tier) => tier.groupId !== group.id); rerender();
     }));
     card.append(head);
@@ -2235,10 +2252,10 @@ function renderUpboRouletteSettings(page, state) {
       const name = document.createElement('input'); name.type = 'text'; name.maxLength = 60; name.style.flex = '1';
       name.setAttribute('aria-label', '업보 이름');
       if (entry.miss) { name.value = '꽝 (업보 없음)'; name.disabled = true; } else {
-        name.value = entry.name || ''; name.placeholder = '예: 애교 한 번';
+        name.value = entry.name || ''; name.placeholder = '예: 애교 한 번'; name.disabled = locked;
         name.addEventListener('input', () => { entry.name = name.value; });
       }
-      const percent = document.createElement('input'); percent.type = 'number'; percent.min = 0; percent.max = 100; percent.step = 0.1;
+      const percent = document.createElement('input'); percent.type = 'number'; percent.min = 0; percent.max = 100; percent.step = 0.01; percent.disabled = locked;
       percent.value = entry.percent ?? ''; percent.placeholder = '확률'; percent.setAttribute('aria-label', '확률(%)');
       percent.addEventListener('change', () => { entry.percent = percent.value === '' ? null : Number(percent.value); rerender(); });
       const unit = document.createElement('span'); unit.textContent = '%';
@@ -2256,7 +2273,7 @@ function renderUpboRouletteSettings(page, state) {
         link.title = '팬이 업보 인증글을 쓸 방송국 게시판 글쓰기 주소';
         const remove = upboButton('🗑', 'upbo-small-button', () => { group.entries.splice(entryIndex, 1); rerender(); });
         remove.setAttribute('aria-label', `${entry.name || '칸'} 삭제`);
-        row.append(rare, link, remove);
+        row.append(rare, link); if (!locked) row.append(remove);
       }
       card.append(row);
       if (!entry.miss && entry.editingLink) {
@@ -2269,13 +2286,13 @@ function renderUpboRouletteSettings(page, state) {
         card.append(linkRow);
       }
     });
-    if (group.entries.length < 50) card.append(upboButton('+ 칸 추가', 'upbo-small-button', () => {
+    if (!locked && group.entries.length < 50) card.append(upboButton('+ 칸 추가', 'upbo-small-button', () => {
       const missIndex = group.entries.findIndex((e) => e.miss);
       const fresh = { name: '', percent: 0, boardUrl: '' };
       if (missIndex >= 0) group.entries.splice(missIndex, 0, fresh); else group.entries.push(fresh);
       rerender();
     }));
-    if (!group.entries.some((e) => e.miss)) card.append(upboButton('+ 꽝 칸 추가', 'upbo-small-button', () => { group.entries.push({ miss: true, name: '꽝', percent: 0 }); rerender(); }));
+    if (!locked && !group.entries.some((e) => e.miss)) card.append(upboButton('+ 꽝 칸 추가', 'upbo-small-button', () => { group.entries.push({ miss: true, name: '꽝', percent: 0 }); rerender(); }));
     panel.append(card);
   });
   // 단가표: 문장으로 읽히게
@@ -2285,23 +2302,23 @@ function renderUpboRouletteSettings(page, state) {
   tierHead.append(tierTitle); tierCard.append(tierHead);
   draft.tiers.forEach((tier, tierIndex) => {
     const row = document.createElement('div'); row.className = 'upbo-roulette-entry';
-    const count = document.createElement('input'); count.type = 'number'; count.min = 1; count.max = 100000; count.step = 1; count.value = tier.count;
+    const count = document.createElement('input'); count.type = 'number'; count.min = 1; count.max = 100000; count.step = 1; count.value = tier.count; count.disabled = locked;
     count.setAttribute('aria-label', '별풍선 개수'); count.addEventListener('change', () => { tier.count = Number(count.value); });
-    const spins = document.createElement('input'); spins.type = 'number'; spins.min = 1; spins.max = 100; spins.step = 1; spins.value = tier.spins;
+    const spins = document.createElement('input'); spins.type = 'number'; spins.min = 1; spins.max = 100; spins.step = 1; spins.value = tier.spins; spins.disabled = locked;
     spins.setAttribute('aria-label', '돌리는 횟수'); spins.addEventListener('change', () => { tier.spins = Number(spins.value); });
     const t = (text) => Object.assign(document.createElement('span'), { textContent: text });
     row.append(t('별풍선'), count, t('개 후원하면'));
     if (multi) {
       const groupSelect = document.createElement('select'); groupSelect.setAttribute('aria-label', '돌릴 룰렛');
       draft.groups.forEach((group) => groupSelect.append(new Option(group.name, group.id)));
-      groupSelect.value = tier.groupId; groupSelect.addEventListener('change', () => { tier.groupId = groupSelect.value; });
+      groupSelect.value = tier.groupId; groupSelect.disabled = locked; groupSelect.addEventListener('change', () => { tier.groupId = groupSelect.value; });
       row.append(groupSelect);
     }
     row.append(spins, t('번 돌려요'));
-    if (draft.tiers.length > 1) row.append(upboButton('🗑', 'upbo-small-button', () => { draft.tiers.splice(tierIndex, 1); rerender(); }));
+    if (draft.tiers.length > 1 && !locked) row.append(upboButton('🗑', 'upbo-small-button', () => { draft.tiers.splice(tierIndex, 1); rerender(); }));
     tierCard.append(row);
   });
-  if (draft.tiers.length < 20) tierCard.append(upboButton('+ 줄 추가', 'upbo-small-button', () => {
+  if (!locked && draft.tiers.length < 20) tierCard.append(upboButton('+ 줄 추가', 'upbo-small-button', () => {
     const last = draft.tiers[draft.tiers.length - 1];
     draft.tiers.push({ count: last ? last.count * 10 : 33, spins: last ? last.spins * 10 + 1 : 1, groupId: draft.groups[0] ? draft.groups[0].id : '' }); rerender();
   }));
@@ -2327,7 +2344,7 @@ function upboRouletteDraftFrom(config, items) {
     }) }))
     : [{ id: 'g1', name: '기본 룰렛', entries: [{ name: '', percent: 50, boardUrl: '' }, { miss: true, name: '꽝', percent: 50 }] }];
   const tiers = Array.isArray(config && config.tiers) && config.tiers.length ? config.tiers : [{ count: 33, spins: 1, groupId: groups[0].id }];
-  return { matchMode: config && config.matchMode === 'atLeast' ? 'atLeast' : 'exact', groups, tiers };
+  return { matchMode: config && config.matchMode === 'atLeast' ? 'atLeast' : 'exact', autoSync: !config || config.autoSync === true, sourceUpdatedAt: (config && config.sourceUpdatedAt) || '', groups, tiers };
 }
 
 async function loadUpboRouletteConfig(page) {
@@ -2336,6 +2353,10 @@ async function loadUpboRouletteConfig(page) {
   try {
     const result = (await callUpbo({ action: 'loadRouletteConfig', streamerId: page.streamer.id })).data;
     state.rouletteDraft = upboRouletteDraftFrom(result.config, state.items);
+    const sync = result.sync || {};
+    state.rouletteSyncNote = sync.reason === 'stale' || sync.reason === 'error'
+      ? `위플랩을 지금 읽지 못해 마지막으로 맞춘 설정을 보여 드려요.${sync.message ? ` (${sync.message})` : ''}` : '';
+    if (sync.synced) { state.rouletteImportNote = ''; showToast('위플랩 룰렛 변경을 반영했어요.'); }
   } catch (error) {
     state.rouletteDraft = upboRouletteDraftFrom(null, state.items);
     showToast(error.message || '룰렛 설정을 불러오지 못했어요.');
@@ -2526,7 +2547,7 @@ async function saveUpboRouletteConfig(page) {
   state.saving = true; refreshUpboSection(page.streamer.id);
   try {
     const config = {
-      enabled: false, matchMode: state.rouletteDraft.matchMode, tiers: state.rouletteDraft.tiers,
+      enabled: false, matchMode: state.rouletteDraft.matchMode, autoSync: state.rouletteDraft.autoSync === true, tiers: state.rouletteDraft.tiers,
       groups: state.rouletteDraft.groups.map((group) => ({
         id: group.id, name: group.name,
         entries: group.entries.map(({ editingLink, ...entry }) => entry),
@@ -7479,6 +7500,7 @@ function renderRouletteData(section, state) {
       const count = document.createElement('strong');
       count.className = 'roulette-donation-count';
       count.textContent = countLabels.length ? countLabels.join(' · ') : `룰렛 설정 ${index + 1}`;
+      if (Number(group.spins) > 1) count.textContent += ` · ${Number(group.spins)}연차`;
       const itemCount = document.createElement('span');
       itemCount.className = 'roulette-item-count';
       itemCount.textContent = `${group.items.length.toLocaleString('ko-KR')}개 항목`;

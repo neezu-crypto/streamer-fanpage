@@ -2837,3 +2837,5 @@ html.tg-care-fs-lock :has(.tg-care.is-pseudo-fs){transform:none!important;filter
 /* 업보 '팬별' 새 소식 강조(2026-12-07): 깜빡이지 않는 일정한 강조 + 점 */
 .upbo-subtab.has-update{position:relative;border-color:#f58cac!important;box-shadow:0 0 0 3px #f58cac40,0 3px 0 #f58cac66!important;font-weight:800}
 .upbo-subtab.has-update::after{content:'';position:absolute;top:-3px;right:-3px;width:10px;height:10px;border-radius:50%;background:#f0457a;border:2px solid #fff}
+.upbo-auto-sync{white-space:normal;margin:10px 0 2px;font-weight:700;line-height:1.4;align-items:flex-start}
+.upbo-auto-sync input{flex:none;margin-top:.2em}
