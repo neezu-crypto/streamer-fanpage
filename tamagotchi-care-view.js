@@ -170,6 +170,7 @@ export function mountCareView(container, {
     refs.bubble = el('p', 'tg-bubble', '도구를 골라 돌봐 주세요'); refs.bubble.setAttribute('role', 'status'); refs.bubble.setAttribute('aria-live', 'polite');
     //  2026-12-02: 훈련소 바로가기 — 무대 오른쪽 아래(소리 버튼과 같은 모양, 반대편)
     const train = el('a', 'tg-sound-btn tg-care-train-shortcut', '🎓'); train.append(el('span', 'tg-care-train-text', ' 훈련소 바로가기')); train.setAttribute('aria-label', '훈련소 바로가기'); train.href = TRAIN_URL; train.target = '_blank'; train.rel = 'noopener';
+    refs.train = train;
     refs.stage.append(refs.pet, refs.hospital, refs.sound, train, refs.bubble);
     refs.tools = el('div', 'tg-actions tg-care-tools'); refs.tools.setAttribute('role', 'group'); refs.tools.setAttribute('aria-label', '돌봄 도구');
     refs.stats = el('div', 'tg-care-stats');
@@ -481,6 +482,8 @@ export function mountCareView(container, {
       const h = Math.max(1, Math.ceil((data.hospitalUntil - Date.now()) / 3600000));
       refs.hospital.textContent = `🏥 입원 중 · ${h}시간 뒤 퇴원해요`; refs.hospital.hidden = false;
     } else refs.hospital.hidden = true;
+    //  입원 중에는 훈련소 바로가기를 숨긴다(훈련소에서도 입원 중이면 막는다).
+    if (refs.train) refs.train.hidden = cond === 'hospital';
     const sel = toolCtl?.selected?.(); if (sel && (!allowed(sel) || !learned(sel))) toolCtl.clear(); // 상태가 바뀌어 못 쓰게 된 도구는 내려놓는다
     renderTreat(); renderTools(); renderBanner();
   }
@@ -509,12 +512,19 @@ export function mountCareView(container, {
       try { await flush(); apply((await callCare({ action: 'treat', streamerId: page.streamer.id, petId: pet.petId, kind: q.kind })).data); say('치료했어요! ✦'); }
       catch (error) { say(error.message || '치료하지 못했어요.'); btn.disabled = false; }
     });
-    refs.treat.append(btn, why);
+    //  2026-12-07 치료 카드: 왼쪽 안내(제목·보석 현황), 오른쪽 버튼(치료·병원 보기)
+    const info = el('div', 'tg-care-treat-info');
+    info.append(el('strong', 'tg-care-treat-title', q.kind === 'outpatient' ? '🩺 외래 치료' : '🏥 입원 중'), why);
+    if (!q.available && !q.usedToday) {
+      const meter = el('span', 'tg-care-treat-meter'); const fill = el('i'); fill.style.width = `${Math.min(100, Math.round((Number(server.gems) || 0) / (Number(q.cost) || 1) * 100))}%`;
+      meter.append(fill); meter.setAttribute('aria-hidden', 'true'); info.append(meter);
+    }
     //  월드맵 펫 병원(진료표·병문안)으로 이어 준다. 공개 아이디만 주소에 싣는다.
-    const hospital = el('a', 'tg-care-hospital-link', '🏥 펫 병원에서 보기');
+    const hospital = el('a', 'button tg-care-hospital-link', '병원에서 보기 ↗');
     hospital.href = `${SHOP_BASE}tamagotchi-world.html?s=${encodeURIComponent(page.streamer.id)}&p=${encodeURIComponent(pet.petId)}#hospital`;
     hospital.target = '_blank'; hospital.rel = 'noopener';
-    refs.treat.append(hospital);
+    const acts = el('div', 'tg-care-treat-actions'); acts.append(btn, hospital);
+    refs.treat.append(info, acts);
   }
 
   // ---------- 도구 ----------

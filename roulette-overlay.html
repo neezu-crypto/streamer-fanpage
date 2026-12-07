@@ -3,53 +3,123 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex">
-<title>후원 룰렛 방송 화면 (준비중)</title>
+<meta name="referrer" content="no-referrer">
+<title>후원 룰렛 방송 화면</title>
 <style>
-  html,body{margin:0;background:transparent;font-family:system-ui,"Apple SD Gothic Neo",sans-serif;color:#fff;overflow:hidden}
-  body.preview{background:#1d1b2b}
-  #stage{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:14px}
-  #wheelWrap{position:relative;width:360px;height:360px}
+  @font-face{font-family:'Jua';src:url('assets/fonts/Jua-Regular.woff2') format('woff2');font-display:swap}
+  :root{--pink:#f58cac;--pink-d:#e06a92;--ink:#6b3a50;--cream:#fff7fa;--line:#ffffff;--shadow:0 6px 0 #e9a3b9,0 14px 28px #6b3a5040}
+  html,body{margin:0;background:transparent;font-family:'Jua','Gowun Dodum',system-ui,sans-serif;color:var(--ink);overflow:hidden}
+  body.preview{background:radial-gradient(circle at 30% 20%,#3a2a48,#1d1b2b)}
+  #stage{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:640px;height:640px;display:grid;place-items:center}
+  /* 후원자 말풍선 */
+  #donor{position:absolute;top:6px;left:50%;transform:translateX(-50%) scale(0);padding:10px 22px 10px 18px;border-radius:999px;background:#fff;border:4px solid var(--pink);box-shadow:var(--shadow);font-size:26px;white-space:nowrap;max-width:600px;overflow:hidden;text-overflow:ellipsis;z-index:5}
+  #donor.show{animation:pop-in .5s cubic-bezier(.34,1.56,.64,1) forwards}
+  #donor .n{color:var(--pink-d)}
+  #donor .spins{display:inline-block;margin-left:8px;padding:2px 12px;border-radius:999px;background:var(--pink);color:#fff;font-size:22px}
+  /* 룰렛 */
+  #wheelWrap{position:relative;width:440px;height:440px;filter:drop-shadow(0 10px 0 #e9a3b9) drop-shadow(0 18px 24px #6b3a5055);transition:transform .45s cubic-bezier(.34,1.56,.64,1),opacity .35s}
+  #wheelWrap.multi{transform:translateY(-70px) scale(.68)}
+  #cards.multi{top:auto;bottom:-10px;transform:translateX(-50%);gap:10px 8px}
+  #cards.multi .card{min-width:100px;padding:10px 12px 8px;font-size:20px}
+  #cards.multi.done{bottom:auto;top:50%;transform:translate(-50%,-50%) scale(1.15)}
+  #summary.end{top:auto;bottom:24px}
+  #cards.dense .card{min-width:0;padding:6px 10px;font-size:16px;border-width:3px;border-radius:16px}
+  #cards.dense .card::after{display:none}
+  #wheelWrap.hide{transform:scale(.6);opacity:0}
   #wheel{width:100%;height:100%}
-  #pin{position:absolute;left:50%;top:-6px;transform:translateX(-50%);width:0;height:0;border:16px solid transparent;border-top:28px solid #ffd54a;filter:drop-shadow(0 2px 3px #0008)}
-  #donor{font-size:22px;font-weight:800;text-shadow:0 2px 4px #000}
-  #result{min-height:40px;font-size:28px;font-weight:900;text-shadow:0 2px 6px #000}
-  #result.rare{color:#ffd54a}
-  #cards{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:620px}
-  .card{padding:6px 10px;border-radius:8px;background:#ffffff22;font-weight:700;animation:flip .4s ease both}
-  .card.rare{background:#ffd54a;color:#3b2a00}.card.miss{opacity:.55}
-  @keyframes flip{from{transform:rotateY(90deg)}to{transform:none}}
-  #panel{position:fixed;left:12px;top:12px;display:none;gap:8px;align-items:center;flex-wrap:wrap;background:#0008;padding:10px;border-radius:10px;font-size:14px}
+  #pin{position:absolute;left:50%;top:-22px;width:56px;height:62px;transform:translateX(-50%);z-index:2}
+  #pin svg{width:100%;height:100%;filter:drop-shadow(0 3px 0 #c95a80) drop-shadow(0 6px 6px #6b3a5050)}
+  #pin.wiggle{animation:pin-wiggle .12s ease-in-out}
+  #hub{position:absolute;left:50%;top:50%;width:92px;height:92px;transform:translate(-50%,-50%);border-radius:50%;background:#fff;border:5px solid var(--pink);display:grid;place-items:center;font-size:40px;box-shadow:inset 0 -6px 0 #ffe1ea,inset 0 6px 10px #ffffff,0 6px 14px #6b3a5040;background:radial-gradient(circle at 35% 30%,#fff 0 50%,#fff0f5)}
+  /* 구름 */
+  #cloud{position:absolute;left:50%;top:50%;width:420px;height:260px;transform:translate(-50%,-50%);pointer-events:none;z-index:3}
+  .puff{position:absolute;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff 0 45%,#ffeef4 75%,#ffd9e6);box-shadow:inset 0 -10px 0 #ffd1df,0 0 0 4px #fff,0 6px 0 4px #f3b3c8;transform:scale(0);opacity:0}
+  #cloud.forming .puff{animation:puff-in .55s cubic-bezier(.34,1.56,.64,1) forwards;animation-delay:var(--d)}
+  #cloud.breathing{animation:breathe .5s ease-in-out infinite alternate}
+  #cloud.burst .puff{animation:puff-out .5s ease-out forwards}
+  #cloud .face{position:absolute;left:50%;top:55%;transform:translate(-50%,-50%) scale(0);font-size:34px;opacity:0;transition:transform .3s,opacity .3s;z-index:2}
+  #cloud.breathing .face{transform:translate(-50%,-50%) scale(1);opacity:1}
+  /* 결과 카드 */
+  #result{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(0);min-width:240px;max-width:560px;padding:22px 34px;border-radius:32px;background:#fff;border:6px solid var(--pink);box-shadow:var(--shadow);text-align:center;z-index:4}
+  #result .label{font-size:18px;color:var(--pink-d)}
+  #result .name{font-size:44px;line-height:1.2;word-break:keep-all}
+  #result.show{animation:burst-out .6s cubic-bezier(.34,1.7,.5,1) forwards}
+  #result.hideout{animation:shrink-out .35s ease-in forwards}
+  #result.rare{border-color:transparent;background:linear-gradient(#fff,#fff) padding-box,linear-gradient(90deg,#ff9ec4,#ffd36e,#9be7b4,#9ccfff,#c9a7ff,#ff9ec4) border-box;background-size:100% 100%,300% 100%;animation:burst-out .6s cubic-bezier(.34,1.7,.5,1) forwards,rainbow 1.6s linear infinite}
+  #result.rare .label{color:#d4a017}
+  #result.miss{border-color:#cfc4cc;box-shadow:0 6px 0 #b9adb6,0 14px 28px #6b3a5030;color:#8a7c86}
+  #result.miss.show{animation:burst-out .6s cubic-bezier(.34,1.7,.5,1) forwards,deflate .9s .7s ease-in-out forwards}
+  /* 연차 카드 */
+  #cards{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);transition:top .45s cubic-bezier(.34,1.56,.64,1),bottom .45s,transform .45s cubic-bezier(.34,1.56,.64,1);width:640px;display:flex;flex-wrap:wrap;gap:14px 12px;justify-content:center;z-index:4}
+  .card{position:relative;min-width:128px;padding:16px 16px 14px;border-radius:24px;background:linear-gradient(180deg,#fff 0 55%,#ffe6ef);border:5px solid var(--pink);box-shadow:0 5px 0 #e9a3b9,0 12px 18px #6b3a5040;font-size:25px;text-align:center;animation:card-out .55s cubic-bezier(.34,1.7,.5,1) both;--fx:0px;--fy:80px}
+  .card.rare{border-color:transparent;background:linear-gradient(#fffbea,#fffbea) padding-box,linear-gradient(90deg,#ff9ec4,#ffd36e,#9be7b4,#9ccfff,#c9a7ff) border-box;color:#8a5a00}
+  .card.miss{border-color:#d9cfd6;color:#9b8e98;background:#f7f3f6;box-shadow:0 4px 0 #c8bcc5;font-size:21px;opacity:.85}
+  .card:not(.miss)::after{content:'💗';position:absolute;top:-14px;right:-10px;font-size:22px;transform:rotate(12deg)}
+  .card.rare::after{content:'✨'}
+  .card.rare{background:linear-gradient(180deg,#fffbea,#fff0b8) padding-box,linear-gradient(90deg,#ff9ec4,#ffd36e,#9be7b4,#9ccfff,#c9a7ff) border-box;background-size:100% 100%,300% 100%;animation:card-out .55s cubic-bezier(.34,1.7,.5,1) both,rainbow 1.6s linear infinite}
+  #summary{position:absolute;left:50%;top:222px;transform:translateX(-50%) scale(0);padding:8px 22px;border-radius:999px;background:var(--pink);color:#fff;font-size:26px;border:4px solid #fff;box-shadow:var(--shadow);z-index:5;white-space:nowrap}
+  #summary.show{animation:pop-in .5s cubic-bezier(.34,1.56,.64,1) forwards}
+  /* 반짝이·김 */
+  .spark{position:absolute;left:50%;top:50%;font-size:26px;pointer-events:none;z-index:6;animation:spark 1s ease-out forwards}
+  .steam{position:absolute;left:50%;top:40%;width:30px;height:30px;border-radius:50%;background:#fff;opacity:.9;box-shadow:0 0 0 3px #e6dce3;z-index:3;animation:steam 1.2s ease-out forwards}
+  @keyframes pop-in{0%{transform:translateX(-50%) scale(0)}100%{transform:translateX(-50%) scale(1)}}
+  @keyframes puff-in{0%{transform:scale(0);opacity:0}100%{transform:scale(1);opacity:1}}
+  @keyframes breathe{from{transform:translate(-50%,-50%) scale(1)}to{transform:translate(-50%,-50%) scale(1.07,1.1)}}
+  @keyframes puff-out{0%{transform:scale(1);opacity:1}100%{transform:translate(var(--ox),var(--oy)) scale(1.5);opacity:0}}
+  @keyframes burst-out{0%{transform:translate(-50%,-10%) scale(0) rotate(-8deg)}60%{transform:translate(-50%,-58%) scale(1.15) rotate(3deg)}100%{transform:translate(-50%,-50%) scale(1) rotate(0)}}
+  @keyframes shrink-out{to{transform:translate(-50%,-50%) scale(0);opacity:0}}
+  @keyframes deflate{0%{transform:translate(-50%,-50%) scale(1)}40%{transform:translate(-50%,-50%) scale(1.08,.88)}100%{transform:translate(-50%,-44%) scale(.92,.96)}}
+  @keyframes rainbow{to{background-position:0 0,300% 0}}
+  @keyframes card-out{0%{transform:translate(var(--fx),var(--fy)) scale(0) rotate(-20deg);opacity:0}100%{transform:none;opacity:1}}
+  @keyframes spark{0%{transform:translate(-50%,-50%) scale(.3);opacity:1}100%{transform:translate(calc(-50% + var(--sx)),calc(-50% + var(--sy))) scale(1.2) rotate(180deg);opacity:0}}
+  @keyframes steam{0%{transform:translate(-50%,0) scale(.4);opacity:.9}100%{transform:translate(calc(-50% + var(--sx)),-140px) scale(1.6);opacity:0}}
+  @keyframes pin-wiggle{50%{transform:translateX(-50%) rotate(-14deg)}}
+  /* 미리보기 패널·상태 */
+  #panel{position:fixed;left:12px;top:12px;display:none;gap:8px;align-items:center;flex-wrap:wrap;background:#fff;border:3px solid var(--pink);padding:10px 12px;border-radius:18px;font-size:15px;box-shadow:var(--shadow)}
+  #panel button{font:inherit;border:0;border-radius:999px;padding:6px 14px;background:var(--pink);color:#fff;cursor:pointer;box-shadow:0 3px 0 var(--pink-d)}
   body.preview #panel{display:flex}
-  #badge{position:fixed;right:12px;top:12px;padding:4px 10px;border-radius:999px;background:#f59e0b;color:#000;font-weight:800;font-size:13px}
-  @media (prefers-reduced-motion: reduce){.card{animation:none}}
+  #badge{position:fixed;right:12px;top:12px;padding:5px 14px;border-radius:999px;background:#ffe08a;color:#6b4a00;font-size:15px;border:3px solid #fff}
+  #status{position:fixed;left:12px;bottom:12px;padding:8px 16px;border-radius:999px;background:#fff;border:3px solid var(--pink);font-size:16px;box-shadow:0 4px 0 #e9a3b9}
+  #status.bad{border-color:#ef7b81;color:#b3263a}
+  @media (prefers-reduced-motion: reduce){
+    #cloud.breathing{animation:none}.card{animation-duration:.01s}.spark,.steam{display:none}
+    #result.rare{animation:burst-out .01s forwards}.card.rare{animation:card-out .01s both}
+  }
 </style>
 </head>
 <body>
 <div id="badge">준비중 · 미리보기</div>
+<div id="status" role="status" hidden></div>
 <div id="panel">
-  <button data-n="33">가짜 후원 33개</button>
-  <button data-n="330">가짜 후원 330개</button>
+  <button data-n="33">💗 가짜 후원 33개</button>
+  <button data-n="330">💗 가짜 후원 330개</button>
+  <button data-n="rare">✨ 희귀 1회</button>
+  <button data-n="miss">☁️ 꽝 1회</button>
   <label>소리 <input id="vol" type="range" min="0" max="100" value="40"> <span id="volText">40%</span></label>
 </div>
 <div id="stage">
   <div id="donor"></div>
-  <div id="wheelWrap"><canvas id="wheel" width="720" height="720"></canvas><div id="pin"></div></div>
-  <div id="result"></div>
+  <div id="wheelWrap"><canvas id="wheel" width="880" height="880"></canvas><div id="pin"><svg viewBox="0 0 56 62"><path d="M28 60 C10 40 2 30 2 18 A13 13 0 0 1 28 12 A13 13 0 0 1 54 18 C54 30 46 40 28 60Z" fill="#f58cac" stroke="#fff" stroke-width="4"/><circle cx="19" cy="18" r="4" fill="#fff" opacity=".7"/></svg></div><div id="hub">🎀</div></div>
+  <div id="cloud"><div class="face">˶ᵔ ᵕ ᵔ˶</div></div>
+  <div id="result"><div class="label"></div><div class="name"></div></div>
   <div id="cards"></div>
+  <div id="summary"></div>
 </div>
 <script>
-/* 후원 룰렛 방송 화면(2026-12-07, 준비중). 숲 후원 연동 승인 전이라 미리보기(가짜 후원)만 된다.
-   실제 운영에선 서버가 결과를 정하고 이 화면은 보여주기만 한다. */
+/* 후원 룰렛 방송 화면(2026-12-07 카와이 개편). 결과는 서버(시연은 시연 페이지)가 정하고 이 화면은 연출만 한다.
+   연출: 단가에 맞는 후원 → 후원자 말풍선 → (1회) 룰렛 회전 → 몽글몽글 구름이 생겨 부풀다 → 구름을 뚫고 결과가 튀어나온다.
+   여러 회(11연차 등)는 구름에서 카드가 차례로 튀어나온다. 애니메이션은 모두 경과 시간 기준(가변 주사율), 탭 숨김 시 rAF가 멈춘다. */
 (() => {
   'use strict';
   const params = new URLSearchParams(location.search);
   document.body.classList.toggle('preview', params.get('preview') === '1');
-  /* 미리보기용 예시 룰렛(설정 저장값 읽기는 연동 때 붙인다) */
-  const group = { entries: [
+  let group = { entries: [
     { name: '애교 한 번', percent: 30 }, { name: '노래 한 곡', percent: 20 },
     { name: '체키 방셀', percent: 3, rare: true }, { name: '꽝', percent: 47, miss: true },
   ] };
-  const colors = ['#7c5cff', '#22c55e', '#f59e0b', '#ef4444', '#06b6d4', '#ec4899'];
+  const colors = ['#ffc4d6', '#ffe3a3', '#c9f0d8', '#cfe3ff', '#e6d4ff', '#ffd8c2'];
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const wait = (ms) => new Promise((r) => setTimeout(r, reduce ? Math.min(ms, 250) : ms));
   /* 소리: 실제 크기 = 설정 × 0.5(100%여도 원본의 절반), 기본 40% */
   const VOL_KEY = 'fanpage.roulette.volume';
   const vol = document.getElementById('vol'); const volText = document.getElementById('volText');
@@ -58,97 +128,300 @@
   let ctx = null; let master = null; const buffers = {};
   const applyVol = () => { volText.textContent = `${vol.value}%`; if (master) master.gain.value = (vol.value / 100) * 0.5; };
   vol.addEventListener('input', () => { localStorage.setItem(VOL_KEY, vol.value); applyVol(); });
+  applyVol();
+  const SFX = ['start', 'cloud', 'pop', 'win', 'win-rare', 'miss', 'flip', 'tick'];
+  const FALLBACK = { cloud: 'start', pop: 'flip' };
   async function audio() {
     if (!ctx) {
       ctx = new AudioContext(); master = ctx.createGain(); master.connect(ctx.destination); applyVol();
-      await Promise.all(['start', 'win', 'win-rare', 'miss', 'flip'].map(async (name) => {
-        try { buffers[name] = await ctx.decodeAudioData(await (await fetch(`assets/roulette/sfx/roulette-${name}.mp3`)).arrayBuffer()); } catch (_) {}
+      await Promise.all(SFX.map(async (name) => {
+        try { const res = await fetch(`assets/roulette/sfx/roulette-${name}.mp3`); if (res.ok) buffers[name] = await ctx.decodeAudioData(await res.arrayBuffer()); } catch (_) {}
       }));
     }
     if (ctx.state === 'suspended') await ctx.resume();
   }
-  function play(name) { if (!ctx || !buffers[name]) return; const s = ctx.createBufferSource(); s.buffer = buffers[name]; s.connect(master); s.start(); }
-  function tick() {
-    if (!ctx) return; const o = ctx.createOscillator(); const g = ctx.createGain();
-    o.frequency.value = 1400; g.gain.setValueAtTime(0.15, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.04);
-    o.connect(g); g.connect(master); o.start(); o.stop(ctx.currentTime + 0.05);
+  function play(name, rate = 1) {
+    const buf = buffers[name] || buffers[FALLBACK[name]];
+    if (!ctx || !buf) return; const s = ctx.createBufferSource(); s.buffer = buf; s.playbackRate.value = rate; s.connect(master); s.start();
   }
+  function tick() {
+    if (!ctx) return;
+    if (buffers.tick) return play('tick', 0.95 + Math.random() * 0.1);
+    const o = ctx.createOscillator(); const g = ctx.createGain(); o.type = 'triangle';
+    o.frequency.setValueAtTime(1500, ctx.currentTime); o.frequency.exponentialRampToValueAtTime(900, ctx.currentTime + 0.05);
+    g.gain.setValueAtTime(0.12, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.06);
+    o.connect(g); g.connect(master); o.start(); o.stop(ctx.currentTime + 0.07);
+  }
+  /* 룰렛 그리기 */
   const canvas = document.getElementById('wheel'); const c2 = canvas.getContext('2d');
-  const total = group.entries.reduce((a, e) => a + e.percent, 0);
+  let total = group.entries.reduce((a, e) => a + e.percent, 0);
+  const R = 400; const C = 440;
+  function fitText(text, max) { let size = 46; c2.font = `${size}px Jua, sans-serif`; while (size > 22 && c2.measureText(text).width > max) { size -= 2; c2.font = `${size}px Jua, sans-serif`; } return text.length > 12 && c2.measureText(text).width > max ? `${text.slice(0, 11)}…` : text; }
   function draw(angle) {
-    const r = 350; c2.clearRect(0, 0, 720, 720); c2.save(); c2.translate(360, 360); c2.rotate(angle);
+    c2.clearRect(0, 0, 880, 880);
+    c2.save(); c2.translate(C, C);
+    c2.beginPath(); c2.arc(0, 0, R + 30, 0, Math.PI * 2); c2.fillStyle = '#fff'; c2.fill();
+    c2.lineWidth = 8; c2.strokeStyle = '#f58cac'; c2.stroke();
+    c2.rotate(angle);
     let a0 = 0;
     group.entries.forEach((e, i) => {
       const a1 = a0 + (e.percent / total) * Math.PI * 2;
-      c2.beginPath(); c2.moveTo(0, 0); c2.arc(0, 0, r, a0, a1); c2.closePath();
-      c2.fillStyle = e.miss ? '#444' : e.rare ? '#ffd54a' : colors[i % colors.length]; c2.fill();
-      c2.strokeStyle = '#0006'; c2.lineWidth = 4; c2.stroke();
-      c2.save(); c2.rotate((a0 + a1) / 2); c2.fillStyle = e.rare ? '#3b2a00' : '#fff'; c2.font = 'bold 30px system-ui'; c2.textAlign = 'right';
-      c2.fillText(e.name, r - 24, 10); c2.restore(); a0 = a1;
+      c2.beginPath(); c2.moveTo(0, 0); c2.arc(0, 0, R, a0, a1); c2.closePath();
+      if (e.rare) { const g = c2.createRadialGradient(0, 0, 60, 0, 0, R); g.addColorStop(0, '#fff6c9'); g.addColorStop(1, '#ffd36e'); c2.fillStyle = g; }
+      else { const base = e.miss ? '#eee8ec' : colors[i % colors.length]; const g = c2.createRadialGradient(0, 0, 50, 0, 0, R); g.addColorStop(0, '#ffffff'); g.addColorStop(0.35, base); g.addColorStop(1, base); c2.fillStyle = g; }
+      c2.fill(); c2.strokeStyle = '#fff'; c2.lineWidth = 6; c2.stroke();
+      if (a1 - a0 > 0.08) {
+        const mid = (a0 + a1) / 2; const flip = Math.cos(angle + mid) < 0;
+        c2.save(); c2.rotate(flip ? mid + Math.PI : mid); c2.textAlign = flip ? 'left' : 'right'; c2.textBaseline = 'middle';
+        const label = fitText(`${e.rare ? '✨' : e.miss ? '☁️' : ''}${e.name}`, R - 120);
+        const tx = flip ? -(R - 26) : R - 26;
+        c2.lineJoin = 'round'; c2.lineWidth = 10; c2.strokeStyle = '#fff'; c2.strokeText(label, tx, 0);
+        c2.fillStyle = e.rare ? '#8a5a00' : e.miss ? '#9b8e98' : '#6b3a50'; c2.fillText(label, tx, 0);
+        c2.restore();
+      }
+      a0 = a1;
     });
+    c2.beginPath(); c2.arc(0, 0, R, 0, Math.PI * 2); c2.lineWidth = 10; c2.strokeStyle = 'rgba(107,58,80,0.08)'; c2.stroke();
+    c2.restore();
+    /* 테두리 전구(회전하지 않음) */
+    c2.save(); c2.translate(C, C);
+    const n = 24; const lit = Math.floor(performance.now() / 180) % 2;
+    for (let i = 0; i < n; i += 1) {
+      const a = (i / n) * Math.PI * 2; c2.beginPath(); c2.arc(Math.cos(a) * (R + 15), Math.sin(a) * (R + 15), 7, 0, Math.PI * 2);
+      c2.fillStyle = (i + lit) % 2 ? '#ffd36e' : '#ffe1ea'; c2.fill();
+    }
     c2.restore();
   }
-  draw(0);
-  function pick() {
-    let n = Math.random() * total;
-    for (const e of group.entries) { n -= e.percent; if (n < 0) return e; }
-    return group.entries[group.entries.length - 1];
-  }
-  /* 바늘(위쪽, -90도)에 고른 칸 가운데가 오도록 회전 각을 구한다 */
+  function setGroup(next) { group = next; total = group.entries.reduce((a, e) => a + e.percent, 0) || 1; angle = 0; draw(0); }
   function targetAngle(entry) {
     let a0 = 0;
-    for (const e of group.entries) { const span = (e.percent / total) * Math.PI * 2; if (e === entry) return -Math.PI / 2 - (a0 + span / 2); a0 += span; }
+    for (const e of group.entries) { const span = (e.percent / total) * Math.PI * 2; if (e === entry) return -Math.PI / 2 - (a0 + span * (0.3 + Math.random() * 0.4)); a0 += span; }
     return 0;
   }
   let angle = 0;
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function spinTo(entry, duration) {
+  const pin = document.getElementById('pin');
+  function spinTo(entry, duration, turns = 6) {
     return new Promise((done) => {
       const from = angle; const base = targetAngle(entry);
-      let to = base; while (to < from + Math.PI * 2 * (reduce ? 1 : 5)) to += Math.PI * 2;
-      const t0 = performance.now(); let lastSeg = -1;
+      let to = base; while (to < from + Math.PI * 2 * (reduce ? 1 : turns)) to += Math.PI * 2;
+      const t0 = performance.now(); let lastSeg = -1; const d = reduce ? 400 : duration;
       const step = (now) => {
-        const t = Math.min(1, (now - t0) / duration); const k = 1 - Math.pow(1 - t, 3);
+        const t = Math.min(1, (now - t0) / d); const k = 1 - Math.pow(1 - t, 4);
         angle = from + (to - from) * k; draw(angle);
-        const seg = Math.floor(angle / (Math.PI / 8)); if (seg !== lastSeg) { lastSeg = seg; tick(); }
+        const seg = Math.floor(angle / (Math.PI / 10));
+        if (seg !== lastSeg) { lastSeg = seg; tick(); pin.classList.remove('wiggle'); void pin.offsetWidth; pin.classList.add('wiggle'); }
         if (t < 1) requestAnimationFrame(step); else done();
       };
       requestAnimationFrame(step);
     });
   }
+  /* 대기 중 전구 깜빡임(1초 4번만 다시 그림, 숨김 시 정지) */
+  let idleTimer = 0; let spinning = false;
+  const idle = () => { clearInterval(idleTimer); idleTimer = setInterval(() => { if (!spinning && !document.hidden) draw(angle); }, 250); };
+  idle();
+  /* 구름 */
+  const cloud = document.getElementById('cloud');
+  const PUFFS = [[150, 70, 150], [60, 110, 120], [250, 100, 140], [20, 150, 100], [320, 150, 100], [110, 150, 130], [210, 160, 130]];
+  PUFFS.forEach(([x, y, s], i) => {
+    const p = document.createElement('div'); p.className = 'puff';
+    Object.assign(p.style, { left: `${x}px`, top: `${y}px`, width: `${s}px`, height: `${s}px` });
+    p.style.setProperty('--d', `${i * 90}ms`);
+    p.style.setProperty('--ox', `${(x + s / 2 - 210) * 0.9}px`); p.style.setProperty('--oy', `${(y + s / 2 - 130) * 0.9}px`);
+    cloud.prepend(p);
+  });
+  async function cloudForm() {
+    cloud.className = ''; void cloud.offsetWidth; cloud.className = 'forming'; play('cloud');
+    await wait(PUFFS.length * 90 + 450);
+    cloud.className = 'forming breathing'; await wait(1100);
+  }
+  async function cloudBurst() { play('pop'); cloud.className = 'burst'; await wait(500); cloud.className = ''; }
+  function sparkle(n = 14) {
+    const stage = document.getElementById('stage');
+    for (let i = 0; i < n; i += 1) {
+      const s = document.createElement('div'); s.className = 'spark'; s.textContent = ['✦', '✧', '♡', '★'][i % 4];
+      s.style.color = ['#ffd36e', '#ff9ec4', '#9ccfff', '#c9a7ff', '#9be7b4'][i % 5];
+      const a = (i / n) * Math.PI * 2; s.style.setProperty('--sx', `${Math.cos(a) * (180 + Math.random() * 80)}px`); s.style.setProperty('--sy', `${Math.sin(a) * (140 + Math.random() * 60)}px`);
+      stage.append(s); setTimeout(() => s.remove(), 1100);
+    }
+  }
+  function steam() {
+    const stage = document.getElementById('stage');
+    for (let i = 0; i < 4; i += 1) {
+      const s = document.createElement('div'); s.className = 'steam'; s.style.setProperty('--sx', `${(i - 1.5) * 40}px`); s.style.animationDelay = `${700 + i * 120}ms`;
+      stage.append(s); setTimeout(() => s.remove(), 2200);
+    }
+  }
+  const donorEl = document.getElementById('donor'); const resultEl = document.getElementById('result');
+  const cardsEl = document.getElementById('cards'); const summaryEl = document.getElementById('summary'); const wheelWrap = document.getElementById('wheelWrap');
+  function showResult(e) {
+    resultEl.className = ''; void resultEl.offsetWidth;
+    resultEl.querySelector('.label').textContent = e.rare ? '✨ 희귀 당첨! ✨' : e.miss ? '앗… 아쉬워요' : '💗 당첨 💗';
+    resultEl.querySelector('.name').textContent = e.name;
+    resultEl.className = `show${e.rare ? ' rare' : ''}${e.miss ? ' miss' : ''}`;
+    if (e.rare) { sparkle(18); play('win-rare'); } else if (e.miss) { steam(); play('miss'); } else { sparkle(8); play('win'); }
+  }
   const queue = []; let busy = false;
   async function run() {
     if (busy || !queue.length) return; busy = true;
-    const { nickname, fanId, spins } = queue.shift();
-    const result = document.getElementById('result'); const cards = document.getElementById('cards');
-    document.getElementById('donor').textContent = `${nickname}(${fanId}) 님 ${spins}회`;
-    result.textContent = ''; result.className = ''; cards.textContent = '';
-    const picks = Array.from({ length: spins }, pick);
-    play('start');
-    if (spins <= 5) {
-      for (const e of picks) {
-        await spinTo(e, spins === 1 ? 4000 : 1800);
-        result.textContent = e.name; result.className = e.rare ? 'rare' : '';
-        play(e.miss ? 'miss' : e.rare ? 'win-rare' : 'win');
-        await new Promise((r) => setTimeout(r, 900));
+    const { nickname, fanId, label, spins, results, entries } = queue.shift();
+    const picks = Array.isArray(entries) && entries.length ? entries
+      : Array.isArray(results) && results.length ? results.map((i) => group.entries[i] || group.entries[0]) : [];
+    donorEl.innerHTML = ''; const nameSpan = document.createElement('span'); nameSpan.className = 'n';
+    nameSpan.textContent = `💗 ${label || `${nickname}(${fanId})`}`; const sp = document.createElement('span'); sp.className = 'spins'; sp.textContent = `${spins}회`;
+    donorEl.append(nameSpan, ' 님 ', sp); donorEl.className = ''; void donorEl.offsetWidth; donorEl.className = 'show';
+    resultEl.className = ''; cardsEl.textContent = ''; summaryEl.className = '';
+    play('start'); spinning = true;
+    if (picks.length === 1) {
+      wheelWrap.classList.remove('hide');
+      await spinTo(picks[0], 4200);
+      spinning = false;
+      await cloudForm(); showResult(picks[0]); await cloudBurst();
+      await wait(3200);
+    } else if (picks.length > 1) {
+      /* 여러 회: 룰렛이 작아져 위로 가고, 멈추지 않고 연속으로 돌며 멈출 때마다 결과 카드가 아래로 튀어나온다 */
+      wheelWrap.classList.remove('hide'); wheelWrap.classList.add('multi');
+      cardsEl.className = picks.length > 12 ? 'multi dense' : 'multi';
+      const n = picks.length; const dur = n > 30 ? 420 : n > 12 ? 650 : 950; const turns = n > 30 ? 0.6 : n > 12 ? 1 : 1.6;
+      for (const [i, e] of picks.entries()) {
+        await spinTo(e, dur, turns);
+        const el = document.createElement('div'); el.className = `card${e.rare ? ' rare' : ''}${e.miss ? ' miss' : ''}`;
+        el.textContent = `${e.rare ? '✨' : e.miss ? '☁️' : '💗'} ${e.name}`;
+        el.style.setProperty('--fx', `${(Math.random() - 0.5) * 80}px`); el.style.setProperty('--fy', '-160px');
+        cardsEl.append(el); play(e.rare ? 'win-rare' : e.miss ? 'flip' : 'pop', e.rare ? 1 : 1 + (i % 5) * 0.04);
+        if (e.rare) sparkle(10);
+        await wait(n > 30 ? 60 : 160);
       }
-    } else {
-      await spinTo(picks[picks.length - 1], 2500);
-      for (const e of picks) {
-        const el = document.createElement('div'); el.className = `card${e.rare ? ' rare' : ''}${e.miss ? ' miss' : ''}`; el.textContent = e.name;
-        cards.append(el); play('flip'); await new Promise((r) => setTimeout(r, 220));
-      }
-      const best = picks.find((e) => e.rare) || picks.find((e) => !e.miss);
-      play(best ? (best.rare ? 'win-rare' : 'win') : 'miss');
-      result.textContent = `당첨 ${picks.filter((e) => !e.miss).length}개`;
+      spinning = false;
+      await wait(300); wheelWrap.classList.add('hide'); cardsEl.classList.add('done'); await wait(350);
+      const wins = picks.filter((e) => !e.miss).length; const rare = picks.some((e) => e.rare);
+      summaryEl.textContent = rare ? `✨ 희귀 포함 ${wins}개 당첨!` : wins ? `💗 ${wins}개 당첨!` : '☁️ 이번엔 모두 꽝…';
+      summaryEl.className = 'show end'; play(rare ? 'win-rare' : wins ? 'win' : 'miss');
+      await wait(4500);
+      wheelWrap.classList.remove('multi', 'hide'); cardsEl.className = '';
     }
-    await new Promise((r) => setTimeout(r, 2500));
+    spinning = false;
+    resultEl.className = resultEl.className ? `${resultEl.className} hideout` : ''; cardsEl.textContent = ''; summaryEl.className = ''; donorEl.className = '';
+    await wait(500); resultEl.className = '';
     busy = false; run();
   }
+  if (params.get('demo') === '1') {
+    window.addEventListener('message', async (event) => {
+      if (event.origin !== location.origin || !event.data || typeof event.data !== 'object') return;
+      const msg = event.data;
+      if (msg.type === 'roulette-config' && Array.isArray(msg.entries) && msg.entries.length) {
+        setGroup({ entries: msg.entries.map((e) => ({ name: String(e.name || '').slice(0, 30), percent: Number(e.percent) || 0, rare: !!e.rare, miss: !!e.miss })) });
+      } else if (msg.type === 'roulette-spin' && Array.isArray(msg.results)) {
+        try { await audio(); } catch (_) {}
+        queue.push({ nickname: String(msg.nickname || '').slice(0, 40), fanId: String(msg.fanId || '').slice(0, 24), spins: msg.results.length, results: msg.results.slice(0, 100) }); run();
+      }
+    });
+    if (window.parent !== window) window.parent.postMessage({ type: 'roulette-overlay-ready' }, location.origin);
+  }
+  /* 실제 방송 모드(#key=…): 팬페이지에서 발급한 비밀 주소. 키는 주소의 # 뒤에만 있어 서버 기록·리퍼러에 남지 않는다.
+     숲 Chat SDK로 생방송 별풍선(BALLOON_GIFTED)만 받아 서버에 넘기고, 서버가 정한 결과로만 돌린다.
+     Access Token은 이 화면 메모리에만 두고 저장하지 않는다. */
+  const key = new URLSearchParams(location.hash.slice(1)).get('key') || '';
+  if (/^[A-Za-z0-9_-]{43}$/.test(key)) {
+    document.getElementById('badge').hidden = true;
+    const statusEl = document.getElementById('status');
+    const showStatus = (text, bad = false) => { statusEl.hidden = !text; statusEl.textContent = text; statusEl.className = bad ? 'bad' : ''; };
+    const ENDPOINT = 'https://us-central1-soop-stock-market.cloudfunctions.net/streamerFanPageUpboOverlay';
+    async function call(action, extra = {}) {
+      const res = await fetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: { action, key, ...extra } }) });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || body.error) { const e = new Error((body.error && body.error.message) || '서버에 연결하지 못했어요.'); e.status = body.error && body.error.status; throw e; }
+      return body.result;
+    }
+    /* 연동 점검 기록: 단계 이름·숫자·오류 코드만 모아 10초마다 보낸다(시청자 정보·토큰은 넣지 않음). 관리자가 실제 테스트 때 본다. */
+    const diagQueue = [];
+    const diagLog = (event, detail) => { if (diagQueue.length < 40) diagQueue.push({ event, at: Date.now(), ...(detail ? { detail } : {}) }); };
+    setInterval(() => { if (!diagQueue.length) return; call('diag', { entries: diagQueue.splice(0, 20) }).catch(() => {}); }, 10000);
+    let groups = [];
+    function useGroup(id) {
+      const g = groups.find((x) => x.id === id) || groups[0];
+      if (!g || group === g) return;
+      setGroup(g);
+    }
+    async function loadConfig() {
+      const cfg = await call('config');
+      groups = (cfg.groups || []).filter((g) => g.entries && g.entries.length);
+      if (groups.length) { group = null; useGroup(groups[0].id); }
+      return cfg;
+    }
+    let sdk = null; let accessToken = ''; let refreshTimer = 0; let retryTimer = 0;
+    const retryLater = (ms) => { clearTimeout(retryTimer); retryTimer = setTimeout(start, ms); };
+    function loadSdk() {
+      if (window.SOOP && typeof window.SOOP.ChatSDK === 'function') return Promise.resolve();
+      return new Promise((resolve, reject) => {
+        const el = document.createElement('script'); el.src = 'https://static.sooplive.com/build/chat-sdk/sooplive-chat-sdk.js';
+        el.onload = () => (window.SOOP && window.SOOP.ChatSDK ? resolve() : reject(new Error('숲 채팅 SDK를 불러오지 못했어요.')));
+        el.onerror = () => reject(new Error('숲 채팅 SDK를 불러오지 못했어요.')); document.head.append(el);
+      });
+    }
+    async function refreshToken() {
+      const out = await call('token', { reconnect: true });
+      if (out.revoked) throw Object.assign(new Error('숲 연결이 끝났어요. 팬페이지 업보 정리 > 룰렛 설정에서 다시 연동해 주세요.'), { status: 'FAILED_PRECONDITION' });
+      if (out.retryable) return null;
+      accessToken = out.accessToken || accessToken;
+      clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => refreshToken().then(() => { if (sdk && accessToken) sdk.setAuth(accessToken); }).catch(onFail), Math.max(60, (Number(out.expiresInSeconds) || 3600) - 300) * 1000);
+      return out;
+    }
+    async function onGift(message) {
+      /* 서버 판정에 필요한 값만 보낸다(채팅 내용·프로필은 보내지 않음). */
+      const event = { count: Number(message.count), fromVod: message.fromVod, relaysBroad: message.relaysBroad === true, userId: String(message.userId || ''), userNickname: String(message.userNickname || ''), broadNo: String(message.broadNo || ''), receivedAt: Date.now() };
+      try {
+        const out = await call('donation', { event });
+        diagLog(out.applied ? 'donation-applied' : 'donation-skipped', out.applied ? { spins: out.spins } : { reason: String(out.reason || '') });
+        if (!out.applied) return;
+        try { await audio(); } catch (_) {}
+        useGroup(out.groupId);
+        queue.push({ label: String(out.donor || '').slice(0, 80), spins: out.results.length, results: out.results }); run();
+      } catch (error) { diagLog('donation-error', { status: String(error.status || '') }); showStatus(error.message, true); setTimeout(() => showStatus(''), 8000); }
+    }
+    function onFail(error) {
+      const ended = error && error.status === 'FAILED_PRECONDITION';
+      diagLog(ended ? 'connection-ended' : 'connection-error', { status: String(error && error.status || ''), err: String(error && error.sdkCode || '') });
+      showStatus(error && error.message || '연결 중 문제가 생겼어요.', true);
+      try { sdk && sdk.disconnect && sdk.disconnect(); } catch (_) {}
+      sdk = null; clearTimeout(refreshTimer);
+      //  연결이 끝났으면 5분마다, 일시 오류면 30초 뒤 다시 시도한다(팬페이지에서 다시 연동하면 이 주소 그대로 이어진다).
+      retryLater(ended ? 5 * 60 * 1000 : 30 * 1000);
+    }
+    async function start() {
+      try {
+        showStatus('룰렛 설정을 불러오는 중…');
+        const cfg = await loadConfig();
+        if (!groups.length) { showStatus('팬페이지에서 룰렛 설정을 먼저 저장해 주세요.', true); return retryLater(5 * 60 * 1000); }
+        if (!cfg.sdkEnabled) { showStatus('숲 후원 연동 준비 중이에요(심사 후 열려요).', true); return retryLater(30 * 60 * 1000); }
+        showStatus('숲 방송에 연결하는 중…');
+        diagLog('overlay-start', { groups: groups.length });
+        const out = await refreshToken();
+        if (!out) { diagLog('token-busy'); return retryLater(10 * 1000); }
+        diagLog('token-ok', { expiresIn: Number(out.expiresInSeconds) || 0 });
+        await loadSdk();
+        sdk = new window.SOOP.ChatSDK(out.clientId);
+        if (typeof sdk.init === 'function') sdk.init();
+        sdk.handleMessageReceived((action, message) => { if (action === 'BALLOON_GIFTED') diagLog('gift-received', { live: !!message && message.fromVod === false }); if (action === 'BALLOON_GIFTED' && message && typeof message === 'object') onGift(message); });
+        if (typeof sdk.handleChatClosed === 'function') sdk.handleChatClosed(() => onFail(new Error('숲 채팅 연결이 끊겨 다시 연결해요.')));
+        if (typeof sdk.handleError === 'function') sdk.handleError((code) => onFail(Object.assign(new Error(String(code) === '104' ? '방송이 꺼져 있어요. 방송을 켜면 자동으로 연결돼요.' : `숲 연결 오류(${code})`), { sdkCode: String(code || '') })));
+        sdk.setAuth(accessToken);
+        await sdk.connect();
+        diagLog('sdk-connected');
+        showStatus('🟢 숲 방송 연결됨'); setTimeout(() => { if (sdk) showStatus(''); }, 5000);
+      } catch (error) { onFail(error); }
+    }
+    start();
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && !sdk) start(); });
+  }
+  /* 미리보기 패널: 가짜 후원(화면 확인용, 결과는 이 화면에서 임의로 고른다) */
+  function pickRandom() { let n = Math.random() * total; for (const e of group.entries) { n -= e.percent; if (n < 0) return e; } return group.entries[0]; }
   document.querySelectorAll('#panel button').forEach((b) => b.addEventListener('click', async () => {
     await audio();
-    const n = Number(b.dataset.n);
-    queue.push({ nickname: '미리보기팬', fanId: 'preview_fan', spins: n === 330 ? 11 : 1 }); run();
+    const kind = b.dataset.n;
+    const find = (f) => group.entries.find(f) || group.entries[0];
+    const entries = kind === 'rare' ? [find((e) => e.rare)] : kind === 'miss' ? [find((e) => e.miss)] : Array.from({ length: kind === '330' ? 11 : 1 }, pickRandom);
+    queue.push({ nickname: '미리보기팬', fanId: 'preview_fan', spins: entries.length, entries }); run();
   }));
 })();
 </script>

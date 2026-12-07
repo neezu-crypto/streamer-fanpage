@@ -193,6 +193,7 @@ const callYouTubeVideos = authenticatedCallable('streamerFanPageYouTubeVideos');
 const callCafePosts = authenticatedCallable('streamerFanPageCafePosts');
 const callRoulette = authenticatedCallable('streamerFanPageRoulette');
 const callUpbo = authenticatedCallable('streamerFanPageUpbo');
+const callUpboSoop = authenticatedCallable('streamerFanPageUpboSoop');
 // 로그인 연결은 시리즈의 공유 Firebase Functions callable을 사용한다.
 const callLinkGoogle = authenticatedCallable('linkGoogleAccount');
 const callLinkKakao = authenticatedCallable('linkKakaoAccount');
@@ -787,6 +788,7 @@ onAuthStateChanged(auth, (user) => {
   switchHandoffInProgress = false;
   renderAuthControls();
   if (!user) return;
+  finishUpboSoopReturn(user);
 
   let hasInitialVerifiedValue = false;
   let previousVerifiedValue = false;
@@ -2155,6 +2157,7 @@ function renderUpboRouletteSettings(page, state) {
   const notice = document.createElement('p'); notice.className = 'upbo-roulette-notice';
   notice.append('🚧 ', Object.assign(document.createElement('b'), { textContent: '준비 중' }), ' · 숲 후원 연동 심사가 끝나면 별풍선 후원으로 룰렛이 자동으로 돌아가고, 당첨된 업보가 업보 현황에 바로 쌓여요. 지금은 미리 설정만 할 수 있어요.');
   panel.append(notice);
+  if (page.isStreamerOwner === true || isAdminUser === true) panel.append(renderUpboSoopCard(page, state));
   if (!state.rouletteLoaded) {
     if (!state.rouletteLoading) loadUpboRouletteConfig(page);
     const loading = document.createElement('p'); loading.className = 'upbo-status is-loading'; loading.textContent = '룰렛 설정을 불러오고 있어요.';
@@ -2329,6 +2332,158 @@ async function loadUpboRouletteConfig(page) {
   } finally {
     state.rouletteLoading = false; state.rouletteLoaded = true; refreshUpboSection(page.streamer.id);
   }
+}
+
+// 숲 방송 연결 카드(2026-12-07): 연결 상태, 연결/다시 연동하기, 해제. 숲 승인 전(스위치 꺼짐)에는 안내만 보인다.
+// 토큰은 이 화면에 오지 않는다. 연결 완료 요청에는 숲이 돌려준 1회용 code만 쓴다.
+function renderUpboSoopCard(page, state) {
+  const box = document.createElement('div'); box.className = 'upbo-soop-card';
+  const sid = page.streamer.id;
+  const soop = state.soop || (state.soop = { loading: false, loaded: false, data: null, busy: false });
+  if (!soop.loaded && !soop.loading) {
+    soop.loading = true;
+    callUpboSoop({ action: 'status', streamerId: sid })
+      .then((res) => { soop.data = res.data || null; })
+      .catch(() => { soop.data = null; })
+      .finally(() => { soop.loading = false; soop.loaded = true; refreshUpboSection(sid); });
+  }
+  const title = document.createElement('strong'); title.textContent = '📡 숲 방송 연결';
+  const text = document.createElement('p'); text.className = 'upbo-soop-text';
+  const actions = document.createElement('div'); actions.className = 'upbo-manager-actions';
+  const d = soop.data;
+  if (!soop.loaded) text.textContent = '연결 상태를 확인하고 있어요.';
+  else if (!d || !d.sdkEnabled) text.textContent = '숲 후원 연동 심사가 끝나면 여기서 방송을 연결할 수 있어요.';
+  else if (d.connected) {
+    const left = Math.max(0, Math.round((d.expiresAt - Date.now()) / 3600000));
+    text.textContent = `연결됨 · 약 ${left}시간 뒤 연결이 끝나요. 끝나면 '다시 연동하기'를 눌러 주세요.`;
+    box.classList.add('is-connected');
+    if (page.isStreamerOwner === true || isAdminUser === true) actions.append(upboButton('연결 해제', 'upbo-small-button upbo-danger-button', () => upboSoopAction(page, state, 'disconnect')));
+  } else {
+    const reasons = { expired: '연결 시간(24시간)이 끝났어요.', 'refresh-rejected': '숲에서 연결이 해제됐거나 만료됐어요.', revoked: '숲에서 연결이 해제됐어요.', disconnect: '연결을 해제했어요.', 'verification-revoked': '스트리머 인증이 해제돼 연결을 끝냈어요.' };
+    text.textContent = d.ended ? `${reasons[d.endReason] || '연결이 끝났어요.'} 다시 연동하면 방송 화면 주소는 그대로 쓸 수 있어요.` : '방송을 연결하면 별풍선 후원으로 룰렛이 돌아가요. 연결은 24시간 동안 유지돼요.';
+    if (page.isStreamerOwner === true) actions.append(upboButton(d.ended ? '🔄 다시 연동하기' : '숲 방송 연결하기', 'upbo-small-button upbo-primary-button', () => startUpboSoopConsent(page, state)));
+    else actions.append(Object.assign(document.createElement('small'), { textContent: '스트리머 본인 계정으로만 연결할 수 있어요.' }));
+  }
+  //  방송 화면(OBS) 주소: 키 원문은 발급 직후 이 화면 메모리에서만 보여 준다(서버엔 해시만). 새로 받으면 예전 주소는 멈춘다.
+  const overlay = document.createElement('div'); overlay.className = 'upbo-soop-overlay';
+  if (soop.loaded && d && d.sdkEnabled && page.isStreamerOwner === true) {
+    const label = document.createElement('small');
+    label.textContent = d.hasOverlay ? '방송 화면 주소가 있어요. OBS 브라우저 소스에 넣은 주소를 그대로 쓰면 돼요.' : 'OBS 브라우저 소스에 넣을 방송 화면 주소를 받아 주세요.';
+    overlay.append(label);
+    if (soop.overlayUrl) {
+      const input = Object.assign(document.createElement('input'), { type: 'text', readOnly: true, value: soop.overlayUrl, className: 'upbo-soop-url' });
+      const copy = upboButton('복사', 'upbo-small-button', async () => { try { await navigator.clipboard.writeText(soop.overlayUrl); showToast('방송 화면 주소를 복사했어요. 다른 사람에게 보여 주지 마세요.'); } catch (_) { input.select(); } });
+      const note = Object.assign(document.createElement('small'), { textContent: '이 주소는 지금만 보여요. 주소가 새면 새로 받으면 예전 주소는 바로 멈춰요.' });
+      overlay.append(input, copy, note);
+    }
+    const row = document.createElement('div'); row.className = 'upbo-manager-actions';
+    row.append(upboButton(d.hasOverlay ? '주소 새로 받기' : '방송 화면 주소 받기', 'upbo-small-button', () => issueUpboOverlay(page, state)));
+    if (d.hasOverlay) row.append(upboButton('주소 폐기', 'upbo-small-button upbo-danger-button', () => { soop.overlayUrl = ''; upboSoopAction(page, state, 'revokeOverlay'); }));
+    overlay.append(row);
+  }
+  //  관리자: 방송 화면 연동 점검 기록(단계·코드만, 시청자 정보 없음)
+  if (isAdminUser === true && soop.loaded && d && d.sdkEnabled) {
+    const diagBox = document.createElement('details'); diagBox.className = 'upbo-soop-diag';
+    const sum = document.createElement('summary'); sum.textContent = '🛠 연동 점검 기록(관리자)';
+    const list = document.createElement('ol');
+    diagBox.addEventListener('toggle', () => {
+      if (!diagBox.open || list.childElementCount) return;
+      list.textContent = '불러오는 중…';
+      callUpboSoop({ action: 'diagnostics', streamerId: sid }).then((res) => {
+        list.textContent = '';
+        const entries = (res.data && res.data.entries) || [];
+        if (!entries.length) list.textContent = '기록이 없어요.';
+        for (const e of entries.slice(0, 100)) {
+          const li = document.createElement('li');
+          li.textContent = `${new Date(e.at).toLocaleString('ko-KR')} · ${e.event}${e.detail ? ` ${JSON.stringify(e.detail)}` : ''}`;
+          list.append(li);
+        }
+      }).catch((error) => { list.textContent = error.message || '불러오지 못했어요.'; });
+    });
+    diagBox.append(sum, list);
+    overlay.append(diagBox);
+  }
+  box.append(title, text, actions, overlay);
+  box.querySelectorAll('button').forEach((b) => { if (soop.busy) b.disabled = true; });
+  return box;
+}
+async function issueUpboOverlay(page, state) {
+  const soop = state.soop; if (soop.busy) return;
+  if (soop.data && soop.data.hasOverlay && !confirm('새 주소를 받으면 OBS에 넣어 둔 예전 주소는 바로 멈춰요. 새로 받을까요?')) return;
+  soop.busy = true; refreshUpboSection(page.streamer.id);
+  try {
+    const { key } = (await callUpboSoop({ action: 'issueOverlay', streamerId: page.streamer.id })).data;
+    soop.overlayUrl = new URL(`roulette-overlay.html#key=${key}`, location.href.split('#')[0].replace(/[?].*$/, '')).href;
+    soop.loaded = false;
+  } catch (error) { showToast(error.message || '주소를 받지 못했어요.'); }
+  finally { soop.busy = false; refreshUpboSection(page.streamer.id); }
+}
+async function upboSoopAction(page, state, action) {
+  const soop = state.soop; if (soop.busy) return;
+  soop.busy = true; refreshUpboSection(page.streamer.id);
+  try { await callUpboSoop({ action, streamerId: page.streamer.id }); soop.loaded = false; }
+  catch (error) { showToast(error.message || '처리하지 못했어요.'); }
+  finally { soop.busy = false; refreshUpboSection(page.streamer.id); }
+}
+// 숲 동의는 같은 탭에서 이동한다. 숲은 등록된 Redirect URI(팬페이지 주소 https://neezu-crypto.github.io/streamer-fanpage/)로
+// ?code=&state= 를 붙여 돌려보낸다. 돌아올 스트리머와 1회용 state는 이 탭 sessionStorage에만 잠깐 둔다(토큰 아님).
+const UPBO_SOOP_RETURN_KEY = 'fanpage.upboSoopConsent';
+async function startUpboSoopConsent(page, state) {
+  const soop = state.soop; if (soop.busy) return;
+  soop.busy = true; refreshUpboSection(page.streamer.id);
+  try {
+    const res = (await callUpboSoop({ action: 'start', streamerId: page.streamer.id })).data;
+    sessionStorage.setItem(UPBO_SOOP_RETURN_KEY, JSON.stringify({ sid: page.streamer.id, nonce: res.nonce, at: Date.now() }));
+    location.href = res.authorizeUrl;
+  } catch (error) {
+    soop.busy = false; refreshUpboSection(page.streamer.id);
+    showToast(error.message || '숲 연결을 시작하지 못했어요.');
+  }
+}
+// 숲에서 돌아온 경우: 주소창의 code·state를 바로 지우고, 로그인 확인 뒤 서버에 연결 완료를 요청한다.
+const upboSoopReturn = (() => {
+  const params = new URLSearchParams(location.search);
+  const code = params.get('code'); const returnedState = params.get('state');
+  const soopError = params.get('error');
+  //  숲 동의 화면에서 취소하면 ?error=가 붙어 돌아온다(state는 있을 수도, 없을 수도 있다).
+  let pending = null;
+  try { pending = JSON.parse(sessionStorage.getItem(UPBO_SOOP_RETURN_KEY) || 'null'); } catch (_) {}
+  if (soopError && (pending || returnedState)) {
+    sessionStorage.removeItem(UPBO_SOOP_RETURN_KEY);
+    ['error', 'error_description', 'state', 'code'].forEach((k) => params.delete(k));
+    const sidBack = pending && /^[a-z0-9_-]{1,64}$/.test(pending.sid) ? pending.sid : '';
+    const q = params.toString();
+    history.replaceState(null, '', `${location.pathname}${q ? `?${q}` : ''}${sidBack ? `#/p/${encodeURIComponent(sidBack)}` : location.hash}`);
+    return { error: '숲 연결 동의가 취소됐어요. 필요하면 업보 정리 > 룰렛 설정에서 다시 연동해 주세요.', immediate: true };
+  }
+  if (!code || !returnedState) return null;
+  params.delete('code'); params.delete('state');
+  const saved = pending;
+  sessionStorage.removeItem(UPBO_SOOP_RETURN_KEY);
+  const sid = saved && /^[a-z0-9_-]{1,64}$/.test(saved.sid) ? saved.sid : '';
+  const query = params.toString();
+  history.replaceState(null, '', `${location.pathname}${query ? `?${query}` : ''}${sid ? `#/p/${encodeURIComponent(sid)}` : location.hash}`);
+  if (!sid || saved.nonce !== returnedState || Date.now() - Number(saved.at) > 10 * 60 * 1000) return { error: '숲 연결 요청이 만료됐거나 다른 창에서 시작됐어요. 업보 정리 > 룰렛 설정에서 다시 연동해 주세요.' };
+  return { sid, code, nonce: saved.nonce };
+})();
+let upboSoopReturnHandled = false;
+function finishUpboSoopReturn(user) {
+  if (!upboSoopReturn || upboSoopReturnHandled) return;
+  if (upboSoopReturn.immediate) { upboSoopReturnHandled = true; showToast(upboSoopReturn.error); return; }
+  if (!user) return;
+  upboSoopReturnHandled = true;
+  if (upboSoopReturn.error) { showToast(upboSoopReturn.error); return; }
+  const { sid, code, nonce } = upboSoopReturn;
+  showToast('숲 방송 연결을 마무리하고 있어요…');
+  //  숲 승인 전(스위치 꺼짐)에 돌아온 경우: 코드를 서버에 보내지 않고 저장하지 않았다고 안내한다.
+  callUpboSoop({ action: 'status', streamerId: sid })
+    .then((res) => {
+      if (!res.data || !res.data.sdkEnabled) { showToast('숲 승인 전이라 연결 정보를 저장하지 않았어요. 승인 뒤 다시 연동해 주세요.'); return null; }
+      return callUpboSoop({ action: 'complete', streamerId: sid, code, nonce }).then(() => true);
+    })
+    .then((done) => { if (done) showToast('숲 방송을 연결했어요. 업보 정리 > 룰렛 설정에서 확인할 수 있어요.'); })
+    .catch((error) => showToast(error.message || '숲 연결을 완료하지 못했어요. 다시 연동해 주세요.'))
+    .finally(() => { const st = upboStates.get(sid); if (st && st.soop) st.soop.loaded = false; refreshUpboSection(sid); });
 }
 
 async function importUpboRouletteConfig(page) {
@@ -4628,7 +4783,7 @@ function renderTamagotchiSection(page) {
     // ?tgpreview=1: 관리자 전용 미리보기(메모리 DB, 운영 저장 없음)
     const preview = isAdminUser === true && new URLSearchParams(location.search).get('tgpreview') === '1';
     Promise.all([
-      import('./tamagotchi-care-view.js?v=20261207-fs2'),
+      import('./tamagotchi-care-view.js?v=20261207-hosp1'),
       preview ? import('./tamagotchi-care-preview.js?v=20261202-starter').then((m) => m.createCarePreview(page)) : null,
     ]).then(([{ mountCareView }, mock]) => {
       if (currentPage?.streamer.id !== page.streamer.id) return;
