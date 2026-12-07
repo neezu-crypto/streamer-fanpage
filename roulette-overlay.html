@@ -420,8 +420,38 @@
     document.addEventListener('visibilitychange', () => { if (!document.hidden && !sdk) start(); });
   }
   /* 미리보기 패널: 가짜 후원(화면 확인용, 결과는 이 화면에서 임의로 고른다) */
+  /* 팬페이지 룰렛 설정(위플랩 자동 맞춤 포함)을 받아 미리보기 버튼을 단가표대로 만든다. 설정을 바꾸고 다시 누르면 갱신 */
+  const PREVIEW_KEY = 'upboRoulettePreview';
+  function loadPreviewConfig() {
+    let cfg = null;
+    try { cfg = JSON.parse(localStorage.getItem(PREVIEW_KEY) || 'null'); } catch (_) {}
+    if (!cfg || !Array.isArray(cfg.groups) || !cfg.groups.length) return;
+    const groups = new Map(cfg.groups.slice(0, 5).map((g) => [String(g.id), { name: String(g.name || '').slice(0, 30), entries: (Array.isArray(g.entries) ? g.entries : []).slice(0, 50).map((e) => ({ name: String(e.name || '').slice(0, 30), percent: Math.max(0, Number(e.percent) || 0), rare: !!e.rare, miss: !!e.miss })) }]));
+    const tiers = (Array.isArray(cfg.tiers) ? cfg.tiers : []).slice(0, 20).filter((t) => groups.has(String(t.groupId)) && groups.get(String(t.groupId)).entries.length);
+    if (!tiers.length) return;
+    const panel = document.getElementById('panel');
+    panel.querySelectorAll('button[data-tier]').forEach((b) => b.remove());
+    panel.querySelectorAll('button[data-n="33"],button[data-n="330"]').forEach((b) => { b.hidden = true; });
+    const first = panel.querySelector('button[data-n="rare"]');
+    tiers.forEach((t) => {
+      const b = document.createElement('button'); b.dataset.tier = '1';
+      const spins = Math.min(100, Math.max(1, Math.floor(Number(t.spins)) || 1));
+      b.textContent = `💗 ${Number(t.count).toLocaleString('ko-KR')}개${spins > 1 ? ` (${spins}연차)` : ''}`;
+      b.addEventListener('click', async () => {
+        await audio();
+        setGroup(groups.get(String(t.groupId)));
+        queue.push({ nickname: '미리보기팬', fanId: 'preview_fan', spins, entries: Array.from({ length: spins }, pickRandom) }); run();
+      });
+      panel.insertBefore(b, first);
+    });
+    setGroup(groups.get(String(tiers[0].groupId)));
+  }
+  if (document.body.classList.contains('preview')) {
+    loadPreviewConfig();
+    addEventListener('storage', (event) => { if (event.key === PREVIEW_KEY && !busy) loadPreviewConfig(); });
+  }
   function pickRandom() { let n = Math.random() * total; for (const e of group.entries) { n -= e.percent; if (n < 0) return e; } return group.entries[0]; }
-  document.querySelectorAll('#panel button').forEach((b) => b.addEventListener('click', async () => {
+  document.querySelectorAll('#panel button[data-n]').forEach((b) => b.addEventListener('click', async () => {
     await audio();
     const kind = b.dataset.n;
     const find = (f) => group.entries.find(f) || group.entries[0];

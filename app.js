@@ -2191,6 +2191,16 @@ function renderUpboRouletteSettings(page, state) {
   const preview = document.createElement('a'); preview.className = 'button upbo-small-button';
   preview.href = 'roulette-overlay.html?preview=1'; preview.target = '_blank'; preview.rel = 'noopener';
   preview.textContent = '▶ 방송 화면 미리보기';
+  //  미리보기는 새 탭이라, 지금 화면의 룰렛 설정(위플랩 자동 맞춤 결과 포함)을 같은 출처 저장소로 넘긴다(공개 확률 정보만, 개인정보 없음)
+  preview.addEventListener('click', () => {
+    try {
+      localStorage.setItem('upboRoulettePreview', JSON.stringify({
+        at: Date.now(),
+        groups: draft.groups.map((g) => ({ id: g.id, name: g.name, entries: g.entries.map((e) => ({ name: e.miss ? (e.name || '꽝') : e.name, percent: Number(e.percent) || 0, rare: typeof e.rare === 'boolean' ? e.rare : (Number(e.percent) > 0 && Number(e.percent) <= 5), miss: !!e.miss })) })),
+        tiers: draft.tiers.map((t) => ({ count: t.count, spins: t.spins, groupId: t.groupId })),
+      }));
+    } catch (_) { /* 저장소를 못 쓰면 기본 예시로 열림 */ }
+  });
   top.append(importButton, preview); panel.append(top);
   if (!hasLink && state.rouletteLinkOpen && page.isOwner) {
     const box = document.createElement('div'); box.className = 'upbo-roulette-link';
