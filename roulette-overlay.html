@@ -304,7 +304,12 @@
     await wait(500); resultEl.className = '';
     busy = false; run();
   }
+  /* 화면이 작으면(시연 페이지 안·작은 브라우저 소스) 무대 전체가 보이게 줄인다 */
+  const stageEl = document.getElementById('stage');
+  const fit = () => { const k = Math.min(1, innerWidth / 720, innerHeight / 720); stageEl.style.transform = `translate(-50%,-50%) scale(${k})`; };
+  fit(); addEventListener('resize', fit);
   if (params.get('demo') === '1') {
+    document.getElementById('badge').hidden = true;
     window.addEventListener('message', async (event) => {
       if (event.origin !== location.origin || !event.data || typeof event.data !== 'object') return;
       const msg = event.data;
