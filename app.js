@@ -1960,6 +1960,12 @@ function renderUpboRecordList(page, state, records, canManage) {
     const date = document.createElement('small');
     date.textContent = `${formatUpboDateTime(record.approvedAt)}${record.status === 'done' && record.doneAt ? ` · ${formatUpboDateTime(record.doneAt)} 완료` : ''}`;
     copy.append(nameLine, detail, date);
+    if (record.request) {
+      const req = document.createElement('p'); req.className = 'upbo-record-request';
+      const label = document.createElement('b'); label.textContent = '📝 요청 ';
+      req.append(label, record.request); req.title = '팬이 적은 상세 요청이에요';
+      copy.append(req);
+    }
     row.append(copy);
     const actions = document.createElement('div'); actions.className = 'upbo-row-actions';
     const boardUrl = upboRecordBoardUrl(record, state);
@@ -1967,9 +1973,14 @@ function renderUpboRecordList(page, state, records, canManage) {
       if (record.status !== 'done') actions.append(upboButton('✅ 완료', 'upbo-small-button button-primary', () => setUpboRecordStatus(page, [record.id], 'done')));
       else actions.append(upboButton('완료 취소', 'upbo-small-button', () => setUpboRecordStatus(page, [record.id], 'todo')));
       actions.append(renderUpboRowMenu(page, record, boardUrl));
-    } else if (boardUrl && record.status !== 'done') {
-      const link = upboBoardLink(boardUrl); link.classList.add('button-primary'); link.textContent = '📷 인증글 쓰기 ↗';
-      actions.append(link);
+    } else if (record.status !== 'done') {
+      // 팬 상세 요청: 아직 아무도 안 적었거나 내가 적은 업보만 적기·고치기
+      if (!record.request || record.requestMine) {
+        const reqButton = upboButton(record.request ? '✏️ 요청 고치기' : '📝 상세 요청', 'upbo-small-button', () => openUpboRequestEditor(page, record));
+        reqButton.title = record.request ? '내가 적은 상세 요청을 고쳐요' : '이 업보를 어떻게 해 줬으면 하는지 적어요 (예: 장발 A / 단발 B + 헤드셋)';
+        actions.append(reqButton);
+      }
+      if (boardUrl) { const link = upboBoardLink(boardUrl); link.classList.add('button-primary'); link.textContent = '📷 인증글 쓰기 ↗'; actions.append(link); }
     }
     if (actions.childElementCount) row.append(actions);
     list.append(row);
@@ -1987,6 +1998,7 @@ function renderUpboRowMenu(page, record, boardUrl) {
   if (record.status === 'todo') list.append(upboButton('🔄 진행 중으로', '', close(() => setUpboRecordStatus(page, [record.id], 'doing'))));
   if (record.status === 'doing') list.append(upboButton('⏳ 대기로', '', close(() => setUpboRecordStatus(page, [record.id], 'todo'))));
   if (boardUrl) { const link = upboBoardLink(boardUrl); link.className = 'button'; link.textContent = '📷 인증글 게시판 열기 ↗'; list.append(link); }
+  list.append(upboButton(record.request ? '📝 요청 고치기·지우기' : '📝 요청 적기', '', close(() => openUpboRequestEditor(page, record))));
   list.append(
     upboButton('✏️ 수정', '', close(() => openUpboSubmissionEditor(page, record, true))),
     upboButton('🗑 삭제', 'upbo-danger-button', close(() => deleteUpboRecord(page, record))),
@@ -1997,6 +2009,51 @@ function renderUpboRowMenu(page, record, boardUrl) {
     document.querySelectorAll('.upbo-row-menu[open]').forEach((other) => { if (other !== menu) other.open = false; });
   });
   return menu;
+}
+
+// 팬 상세 요청(2026-12-08): 업보 기록 하나에 자유 입력으로 원하는 방식을 적는다. 처음 적은 계정만 고칠 수 있고 스트리머는 언제든 고친다
+function openUpboRequestEditor(page, record) {
+  const state = upboStateFor(page.streamer.id);
+  if (state.saving) return;
+  const canManage = uiCan(state.canManage);
+  const dialog = document.createElement('dialog'); dialog.className = 'account-dialog upbo-editor-dialog';
+  const form = document.createElement('form'); form.className = 'account-dialog-card upbo-editor-form';
+  const heading = document.createElement('div'); heading.className = 'profile-editor-heading';
+  const title = document.createElement('h2'); title.textContent = '📝 상세 요청';
+  const close = upboButton('×', 'profile-settings-close', () => dialog.close()); close.setAttribute('aria-label', '상세 요청 닫기');
+  heading.append(title, close);
+  const target = document.createElement('p'); target.className = 'upbo-editor-note';
+  target.textContent = `${upboDonorLabel(record)} · ${record.itemName} × ${record.quantity.toLocaleString('ko-KR')}`;
+  const text = upboEditorField('원하는 방식', 'textarea', { maxlength: 300, rows: 4, placeholder: '예: 장발 A / 단발 B + 헤드셋 (안 되면 온마카세)' });
+  text.field.value = record.request || '';
+  const note = document.createElement('p'); note.className = 'upbo-editor-note';
+  note.textContent = canManage ? '스트리머는 요청을 고치거나 지울 수 있어요. 비우고 저장하면 지워져요.' : '업보 현황에 모두에게 보여요. 처음 적은 계정만 고칠 수 있고, 비우고 저장하면 지워져요.';
+  const footer = document.createElement('div'); footer.className = 'profile-editor-footer upbo-editor-footer';
+  const counter = document.createElement('small'); const count = () => { counter.textContent = `${text.field.value.length}/300`; }; count(); text.field.addEventListener('input', count);
+  const buttons = document.createElement('div'); buttons.className = 'profile-editor-footer-actions';
+  const cancel = upboButton('취소', '', () => dialog.close());
+  const save = document.createElement('button'); save.type = 'submit'; save.className = 'button button-primary'; save.textContent = '저장';
+  buttons.append(cancel, save); footer.append(counter, buttons);
+  form.append(heading, target, text.label, note, footer);
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (save.disabled) return;
+    save.disabled = true; save.textContent = '저장 중…'; state.saving = true;
+    try {
+      const result = (await callUpbo({ action: 'setRecordRequest', streamerId: page.streamer.id, recordId: record.id, text: text.field.value.trim() })).data;
+      const index = state.records.findIndex((candidate) => candidate.id === record.id);
+      if (index >= 0 && result && result.record) state.records[index] = { ...state.records[index], ...result.record };
+      dialog.close();
+      showToast(text.field.value.trim() ? '상세 요청을 저장했어요.' : '상세 요청을 지웠어요.');
+    } catch (error) {
+      showToast(error.message || '상세 요청을 저장하지 못했어요.');
+    } finally {
+      state.saving = false; save.disabled = false; save.textContent = '저장';
+      refreshUpboSection(page.streamer.id);
+    }
+  });
+  dialog.append(form); dialog.addEventListener('close', () => dialog.remove(), { once: true });
+  document.body.append(dialog); showFanPageModal(dialog);
 }
 
 function openUpboAddRecord(page) {

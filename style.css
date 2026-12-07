@@ -2839,3 +2839,6 @@ html.tg-care-fs-lock :has(.tg-care.is-pseudo-fs){transform:none!important;filter
 .upbo-subtab.has-update::after{content:'';position:absolute;top:-3px;right:-3px;width:10px;height:10px;border-radius:50%;background:#f0457a;border:2px solid #fff}
 .upbo-auto-sync{white-space:normal;margin:10px 0 2px;font-weight:700;line-height:1.4;align-items:flex-start}
 .upbo-auto-sync input{flex:none;margin-top:.2em}
+/* 업보 팬 상세 요청(2026-12-08) */
+.upbo-record-copy .upbo-record-request{margin:3px 0 0;padding:6px 9px;border:1px dashed color-mix(in srgb,currentColor 30%,transparent);border-radius:9px;background:color-mix(in srgb,currentColor 6%,transparent);font-size:12px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.upbo-record-copy .upbo-record-request b{font-weight:800}
