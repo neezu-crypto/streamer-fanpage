@@ -1789,18 +1789,28 @@ function renderUpboSection(page) {
     ...(canManage ? [{ id: 'roulette', label: '🎡 룰렛 설정 (준비중)' }] : []),
   ];
   if (!tabs.some((tab) => tab.id === state.activeTab)) state.activeTab = 'records';
+  // 팬별 업보가 마지막으로 본 뒤 바뀌었으면 '팬별' 버튼을 강조(2026-12-07). 처음 보는 기기는 지금을 기준으로 삼는다
+  const fansLatest = state.records.reduce((max, record) => Math.max(max, Number(record.updatedAt) || 0), 0);
+  const fansSeenKey = `streamerFanPageUpboFansSeen:${page.streamer.id}`;
+  let fansSeen = 0; try { fansSeen = Number(localStorage.getItem(fansSeenKey)) || 0; } catch (_) {}
+  const markFansSeen = () => { try { localStorage.setItem(fansSeenKey, String(fansLatest)); } catch (_) {} };
+  if (!fansSeen || state.activeTab === 'fans') { if (fansLatest) markFansSeen(); fansSeen = fansLatest; }
+  const fansUpdated = fansLatest > fansSeen;
   const tablist = document.createElement('div'); tablist.className = 'upbo-subtabs';
   tablist.setAttribute('role', 'tablist'); tablist.setAttribute('aria-label', '업보 정리 하위 메뉴');
   tabs.forEach((tab) => {
-    const button = upboButton(tab.label, `upbo-subtab${state.activeTab === tab.id ? ' is-active' : ''}`, () => {
+    const updated = tab.id === 'fans' && fansUpdated;
+    const button = upboButton(tab.label, `upbo-subtab${state.activeTab === tab.id ? ' is-active' : ''}${updated ? ' has-update' : ''}`, () => {
       if (state.activeTab === tab.id) return;
       state.activeTab = tab.id;
+      if (tab.id === 'fans') markFansSeen();
       if (tab.id === 'fans' && canManage) loadUpboSummary(page.streamer.id);
       refreshUpboSection(page.streamer.id);
     });
     button.id = `upbo-tab-${tab.id}`; button.setAttribute('role', 'tab');
     button.setAttribute('aria-selected', String(state.activeTab === tab.id));
     button.setAttribute('aria-controls', `upbo-panel-${tab.id}`);
+    if (updated) { button.title = '새로 바뀐 팬별 업보가 있어요'; button.setAttribute('aria-label', `${tab.label} (새 소식 있음)`); }
     tablist.append(button);
   });
   section.append(tablist);
