@@ -1850,8 +1850,10 @@ function renderUpboVisitorSummary(page, state) {
       const item = document.createElement('article'); item.className = 'upbo-record-row is-todo';
       const copy = document.createElement('div'); copy.className = 'upbo-record-copy';
       const name = document.createElement('strong'); name.textContent = row.name;
-      const detail = document.createElement('span'); detail.textContent = `대기 ${Number(row.count).toLocaleString('ko-KR')}건${row.quantity !== row.count ? ` · 합계 ${Number(row.quantity).toLocaleString('ko-KR')}개` : ''}`;
-      copy.append(name, detail); item.append(copy);
+      const line = document.createElement('span'); line.className = 'upbo-name-line';
+      const qty = document.createElement('span'); qty.className = 'upbo-qty'; qty.textContent = `×${Number(row.quantity).toLocaleString('ko-KR')}`;
+      const chip = document.createElement('span'); chip.className = 'upbo-status-chip is-todo'; chip.textContent = '⏳ 대기';
+      line.append(name, qty, chip); copy.append(line); item.append(copy);
       const boardUrl = (state.items.find((candidate) => candidate.id === row.itemId) || {}).boardUrl;
       if (boardUrl) { const actions = document.createElement('div'); actions.className = 'upbo-row-actions'; const link = upboBoardLink(boardUrl); link.textContent = '📷 인증글 게시판 ↗'; actions.append(link); item.append(actions); }
       list.append(item);
@@ -1973,8 +1975,15 @@ function renderUpboRecordList(page, state, records, canManage) {
     bulk.append(all, done, clear); wrap.append(bulk);
   }
   const list = document.createElement('div'); list.className = 'upbo-record-list';
+  // 같은 후원(룰렛 회전 묶음 spinId)으로 생긴 업보는 카드 한 장으로 묶는다(2026-12-11). 업보 이름을 주인공으로, 후원자·시각은 카드 머리에 한 번만
+  const groups = [];
   records.forEach((record) => {
-    const row = document.createElement('article'); row.className = `upbo-record-row is-${record.status}`;
+    const last = groups[groups.length - 1];
+    if (record.spinId && last && last.spinId === record.spinId) last.records.push(record);
+    else groups.push({ spinId: record.spinId || '', records: [record] });
+  });
+  const renderRow = (record, grouped) => {
+    const row = document.createElement('article'); row.className = `upbo-record-row is-${record.status}${grouped ? ' is-grouped' : ''}`;
     if (canManage) {
       const box = document.createElement('input'); box.type = 'checkbox'; box.className = 'upbo-record-check';
       box.checked = state.recordSelected.has(record.id); box.setAttribute('aria-label', `${upboDonorLabel(record)} ${record.itemName} 선택`);
@@ -1983,14 +1992,21 @@ function renderUpboRecordList(page, state, records, canManage) {
     }
     const copy = document.createElement('div'); copy.className = 'upbo-record-copy';
     const nameLine = document.createElement('span'); nameLine.className = 'upbo-name-line';
-    const name = document.createElement('strong'); name.textContent = upboDonorLabel(record);
+    const name = document.createElement('strong'); name.className = 'upbo-item-title';
+    name.textContent = record.itemName;
+    const qty = document.createElement('span'); qty.className = 'upbo-qty'; qty.textContent = `×${record.quantity.toLocaleString('ko-KR')}`;
     const chip = document.createElement('span'); chip.className = `upbo-status-chip is-${record.status}`; chip.textContent = UPBO_STATUS_LABEL[record.status] || UPBO_STATUS_LABEL.todo;
-    nameLine.append(name, chip);
-    const detail = document.createElement('span');
-    detail.textContent = `${record.itemName} × ${record.quantity.toLocaleString('ko-KR')} · ${record.source === 'roulette' ? '🎡 룰렛 당첨' : '✍ 직접 추가'}`;
-    const date = document.createElement('small');
-    date.textContent = `${formatUpboDateTime(record.approvedAt)}${record.status === 'done' && record.doneAt ? ` · ${formatUpboDateTime(record.doneAt)} 완료` : ''}`;
-    copy.append(nameLine, detail, date);
+    nameLine.append(name, qty, chip);
+    copy.append(nameLine);
+    if (!grouped) {
+      const detail = document.createElement('small'); detail.className = 'upbo-record-meta';
+      detail.textContent = `${upboDonorLabel(record)} · ${record.source === 'roulette' ? '🎡 룰렛' : '✍ 직접 추가'} · ${formatUpboDateTime(record.approvedAt)}`;
+      copy.append(detail);
+    }
+    if (record.status === 'done' && record.doneAt) {
+      const doneAt = document.createElement('small'); doneAt.className = 'upbo-record-meta'; doneAt.textContent = `${formatUpboDateTime(record.doneAt)} 완료`;
+      copy.append(doneAt);
+    }
     if (canManage && record.expiresAt && record.expiresAt - Date.now() < 14 * 86400000) {
       const warn = document.createElement('small'); warn.className = 'upbo-expiry-warn';
       warn.textContent = `🗑 ${formatUpboDateTime(record.expiresAt)}에 자동 삭제돼요${record.status === 'done' ? '' : ' (연장 가능)'}`;
@@ -2006,12 +2022,28 @@ function renderUpboRecordList(page, state, records, canManage) {
     const actions = document.createElement('div'); actions.className = 'upbo-row-actions';
     const boardUrl = upboRecordBoardUrl(record, state);
     if (canManage) {
-      if (record.status !== 'done') actions.append(upboButton('✅ 완료', 'upbo-small-button button-primary', () => setUpboRecordStatus(page, [record.id], 'done')));
+      if (record.status !== 'done') actions.append(upboButton('완료', 'upbo-small-button upbo-done-button', () => setUpboRecordStatus(page, [record.id], 'done')));
       else actions.append(upboButton('완료 취소', 'upbo-small-button', () => setUpboRecordStatus(page, [record.id], 'todo')));
       actions.append(renderUpboRowMenu(page, record, boardUrl));
     }
     if (actions.childElementCount) row.append(actions);
-    list.append(row);
+    return row;
+  };
+  groups.forEach((group) => {
+    if (!group.spinId || group.records.length < 2) { group.records.forEach((record) => list.append(renderRow(record, false))); return; }
+    const first = group.records[0];
+    const card = document.createElement('section'); card.className = 'upbo-spin-card';
+    const head = document.createElement('header'); head.className = 'upbo-spin-head';
+    const spins = group.records.reduce((sum, record) => sum + record.quantity, 0);
+    const title = document.createElement('strong'); title.textContent = `🎡 ${upboDonorLabel(first)}`;
+    const meta = document.createElement('small'); meta.textContent = `당첨 ${spins.toLocaleString('ko-KR')}개 · ${formatUpboDateTime(first.approvedAt)}`;
+    head.append(title, meta);
+    const open = group.records.filter((record) => record.status !== 'done').map((record) => record.id);
+    if (canManage && open.length > 1) head.append(upboButton(`모두 완료 (${open.length})`, 'upbo-small-button upbo-done-button', () => setUpboRecordStatus(page, open, 'done')));
+    card.append(head);
+    const body = document.createElement('div'); body.className = 'upbo-spin-body';
+    group.records.forEach((record) => body.append(renderRow(record, true)));
+    card.append(body); list.append(card);
   });
   wrap.append(list); return wrap;
 }

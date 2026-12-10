@@ -2846,3 +2846,17 @@ html.tg-care-fs-lock :has(.tg-care.is-pseudo-fs){transform:none!important;filter
 /* 업보 비공개 개편(2026-12-11): 방문자 대기 요약·자동 삭제 예고 */
 .upbo-visitor-title { margin: 0 0 8px; font-size: 1rem; }
 .upbo-expiry-warn { color: #c2410c; font-weight: 600; }
+/* 업보 관리 목록: 후원 한 번 = 카드 한 장, 업보 이름이 주인공(2026-12-11) */
+.upbo-record-copy .upbo-name-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.upbo-record-copy .upbo-item-title{font-size:15px;font-weight:800}
+.upbo-record-copy .upbo-qty{font-weight:800;color:#e0567f}
+.upbo-record-copy .upbo-record-meta{opacity:.7;font-size:12px}
+.upbo-done-button{background:transparent!important;border:1.5px solid #e0567f!important;color:#e0567f!important;box-shadow:none!important}
+.upbo-done-button:hover{background:#e0567f14!important}
+.upbo-spin-card{border:1px solid color-mix(in srgb,currentColor 16%,transparent);border-radius:14px;padding:10px;display:grid;gap:6px;background:color-mix(in srgb,currentColor 3%,transparent)}
+.upbo-spin-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:2px 4px 6px;border-bottom:1px dashed color-mix(in srgb,currentColor 18%,transparent)}
+.upbo-spin-head strong{font-size:14px}
+.upbo-spin-head small{opacity:.7;flex:1}
+.upbo-spin-body{display:grid;gap:4px}
+.upbo-record-row.is-grouped{padding:7px 10px;border-radius:9px}
+.upbo-visitor-summary .upbo-record-copy strong{font-size:15px;font-weight:800}
