@@ -106,9 +106,12 @@
 
   <div class="grid">
     <section class="card">
-      <h2>팬페이지 · 업보 현황</h2>
-      <p>룰렛 당첨 업보가 자동으로 쌓입니다. 후원자는 <b>닉네임(아이디)</b>로 표시되고, 스트리머가 해낸 업보를 완료 처리합니다. 꽝은 기록하지 않습니다.</p>
+      <h2>🔒 스트리머 관리 화면 · 업보 현황</h2>
+      <p>룰렛 당첨 업보가 자동으로 쌓입니다. 이 목록(후원자 <b>닉네임(아이디)</b>·당첨 항목)은 <b>스트리머 본인과 관리자만</b> 로그인해 볼 수 있고, 스트리머가 해낸 업보를 완료 처리합니다. 꽝은 기록하지 않습니다.</p>
       <div class="records" id="records" style="margin-top:10px"><p class="empty">아직 기록된 업보가 없어요.</p></div>
+      <h2 style="margin-top:14px">👀 팬페이지 방문자에게 보이는 화면</h2>
+      <p>후원자 닉네임·아이디·시각 없이, 대기 중인 업보를 <b>항목별 개수</b>로만 보여 줍니다.</p>
+      <div class="records" id="visitor" style="margin-top:10px"><p class="empty">지금 대기 중인 업보가 없어요.</p></div>
     </section>
     <section class="card">
       <h2>확률 공개 (팬페이지에 항상 표시)</h2>
@@ -124,7 +127,9 @@
     <p class="foot">· 스트리머가 숲 동의 화면에서 직접 승인한 본인 방송의 후원만 받습니다. 언제든 연결을 해제할 수 있습니다.<br>
     · 생방송(<code>fromVod === false</code>) 후원만 반영하고, 다시보기·중계방(<code>relaysBroad</code>) 후원은 제외합니다.<br>
     · 같은 후원 이벤트가 여러 번 전달되어도 한 번만 처리합니다.<br>
-    · 업보 기록에는 후원자 닉네임·아이디, 당첨 항목, 개수, 시각, 완료 여부만 저장합니다. 채팅·프로필 이미지는 저장하지 않습니다. 기록은 스트리머·관리자가 삭제할 때까지 보관합니다.<br>
+    · 업보 기록에는 후원자 닉네임·아이디, 당첨 항목, 개수, 시각, 완료 여부만 저장합니다. 채팅·프로필 이미지는 저장하지 않습니다.<br>
+    · 후원자별 기록은 스트리머 본인·관리자의 관리 화면과 방송 화면에서만 보이며, 팬페이지 방문자에게는 공개하지 않습니다.<br>
+    · 기록은 대기·진행 중이면 1년(스트리머가 연장 가능), 완료되면 90일 뒤 자동 삭제합니다.<br>
     · 룰렛 결과는 업보(스트리머가 해 줄 일) 기록일 뿐이며 캐시·아이템·환금성 보상을 지급하지 않습니다.</p>
   </section>
 </main>
@@ -136,7 +141,7 @@
     <ul>
       <li>연결하면 본인 방송의 별풍선 후원으로 팬페이지 룰렛이 돌아가고, 당첨 결과가 업보 현황에 기록됩니다.</li>
       <li>생방송 후원만 반영하며, 다시보기·중계방 후원은 제외합니다.</li>
-      <li>업보 기록에는 후원자 닉네임과 아이디가 함께 표시됩니다(팬페이지 공개). 채팅 내용과 프로필 이미지는 저장하지 않습니다.</li>
+      <li>업보 기록의 후원자 닉네임과 아이디는 스트리머 본인·관리자의 관리 화면과 방송 화면에서만 보이며, 팬페이지 방문자에게 공개하지 않습니다. 채팅 내용과 프로필 이미지는 저장하지 않습니다.</li>
       <li>숲 갱신 토큰은 서버 비밀 저장소에만 보관하고, 접근 토큰은 방송 화면 브라우저 메모리에만 둡니다. 연결 해제 시 바로 삭제합니다.</li>
       <li>이 모의 시연의 동의는 화면 전환만 흉내 내며 서버에 저장되지 않습니다.</li>
     </ul>
@@ -173,7 +178,14 @@
     for (const e of CONFIG.entries) { const tr = document.createElement('tr'); const a = document.createElement('td'); a.textContent = e.name; if (e.rare) a.className = 'rare'; const b = document.createElement('td'); b.className = 'num'; b.textContent = `${e.percent}%`; tr.append(a, b); $('probs').append(tr); }
     for (const t of CONFIG.tiers) { const tr = document.createElement('tr'); const a = document.createElement('td'); a.textContent = `${t.count}개`; const b = document.createElement('td'); b.className = 'num'; b.textContent = t.spins === 1 ? '1회' : `${t.spins}회 (${t.spins}연차)`; tr.append(a, b); $('tiers').append(tr); }
   }
+  function renderVisitor() {
+    const box = $('visitor'); box.innerHTML = '';
+    const counts = new Map(); for (const r of records) if (!r.done) counts.set(r.item, (counts.get(r.item) || 0) + 1);
+    if (!counts.size) { const p = document.createElement('p'); p.className = 'empty'; p.textContent = '지금 대기 중인 업보가 없어요.'; box.append(p); return; }
+    for (const [item, n] of counts) { const row = document.createElement('div'); row.className = 'record'; const who = document.createElement('div'); who.className = 'who'; who.textContent = item; const chip = document.createElement('span'); chip.className = 'chip'; chip.textContent = `⏳ 대기 ${n}건`; row.append(who, chip); box.append(row); }
+  }
   function renderRecords() {
+    renderVisitor();
     const box = $('records'); box.innerHTML = '';
     if (!records.length) { const p = document.createElement('p'); p.className = 'empty'; p.textContent = '아직 기록된 업보가 없어요.'; box.append(p); return; }
     for (const r of records) {

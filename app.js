@@ -1783,6 +1783,8 @@ function renderUpboSection(page) {
     const error = document.createElement('p'); error.className = 'upbo-status is-error'; error.textContent = state.error; section.append(error);
     if (!state.items.length && !state.records.length) return section;
   }
+  //  방문자(2026-12-11, 숲 재심사): 후원자별 기록 없이 '대기' 업보를 항목별 합계로만 보여 준다
+  if (!canManage) { section.append(renderUpboVisitorSummary(page, state)); return section; }
   const tabs = [
     { id: 'records', label: '📋 업보 현황' },
     { id: 'fans', label: '👥 팬별' },
@@ -1833,6 +1835,35 @@ function formatUpboDateTime(timestamp) {
 }
 
 // 업보 기록(2026-12-07 개편): 제공 상태(대기·진행 중·완료), 닉네임(아이디) 표기, 팬별·항목별 보기, 인증 글쓰기 링크
+// 방문자용 업보 현황: 서버가 항목별로 합친 '대기' 개수만(닉네임·아이디·시각·요청 없음)
+function renderUpboVisitorSummary(page, state) {
+  const panel = document.createElement('section'); panel.className = 'upbo-subsection upbo-records-panel upbo-visitor-summary';
+  const heading = document.createElement('h3'); heading.className = 'upbo-visitor-title'; heading.textContent = '⏳ 남은 업보';
+  panel.append(heading);
+  const rows = Array.isArray(state.pendingSummary) ? state.pendingSummary : [];
+  if (!rows.length) {
+    const empty = document.createElement('p'); empty.className = 'upbo-inline-empty'; empty.textContent = '지금 대기 중인 업보가 없어요.';
+    panel.append(empty);
+  } else {
+    const list = document.createElement('div'); list.className = 'upbo-record-list';
+    rows.forEach((row) => {
+      const item = document.createElement('article'); item.className = 'upbo-record-row is-todo';
+      const copy = document.createElement('div'); copy.className = 'upbo-record-copy';
+      const name = document.createElement('strong'); name.textContent = row.name;
+      const detail = document.createElement('span'); detail.textContent = `대기 ${Number(row.count).toLocaleString('ko-KR')}건${row.quantity !== row.count ? ` · 합계 ${Number(row.quantity).toLocaleString('ko-KR')}개` : ''}`;
+      copy.append(name, detail); item.append(copy);
+      const boardUrl = (state.items.find((candidate) => candidate.id === row.itemId) || {}).boardUrl;
+      if (boardUrl) { const actions = document.createElement('div'); actions.className = 'upbo-row-actions'; const link = upboBoardLink(boardUrl); link.textContent = '📷 인증글 게시판 ↗'; actions.append(link); item.append(actions); }
+      list.append(item);
+    });
+    panel.append(list);
+  }
+  const note = document.createElement('p'); note.className = 'upbo-help';
+  note.textContent = '후원자별 기록은 스트리머만 볼 수 있어요. 여기엔 항목별 대기 개수만 보여요.';
+  panel.append(note);
+  return panel;
+}
+
 const UPBO_STATUS_LABEL = { todo: '⏳ 대기', doing: '🔄 진행 중', done: '✅ 완료' };
 function upboDonorLabel(entry) {
   const nickname = String(entry && entry.nickname || '');
@@ -1960,10 +1991,15 @@ function renderUpboRecordList(page, state, records, canManage) {
     const date = document.createElement('small');
     date.textContent = `${formatUpboDateTime(record.approvedAt)}${record.status === 'done' && record.doneAt ? ` · ${formatUpboDateTime(record.doneAt)} 완료` : ''}`;
     copy.append(nameLine, detail, date);
+    if (canManage && record.expiresAt && record.expiresAt - Date.now() < 14 * 86400000) {
+      const warn = document.createElement('small'); warn.className = 'upbo-expiry-warn';
+      warn.textContent = `🗑 ${formatUpboDateTime(record.expiresAt)}에 자동 삭제돼요${record.status === 'done' ? '' : ' (연장 가능)'}`;
+      copy.append(warn);
+    }
     if (record.request) {
       const req = document.createElement('p'); req.className = 'upbo-record-request';
       const label = document.createElement('b'); label.textContent = '📝 요청 ';
-      req.append(label, record.request); req.title = '팬이 적은 상세 요청이에요';
+      req.append(label, record.request); req.title = '스트리머가 적은 상세 요청이에요';
       copy.append(req);
     }
     row.append(copy);
@@ -1973,14 +2009,6 @@ function renderUpboRecordList(page, state, records, canManage) {
       if (record.status !== 'done') actions.append(upboButton('✅ 완료', 'upbo-small-button button-primary', () => setUpboRecordStatus(page, [record.id], 'done')));
       else actions.append(upboButton('완료 취소', 'upbo-small-button', () => setUpboRecordStatus(page, [record.id], 'todo')));
       actions.append(renderUpboRowMenu(page, record, boardUrl));
-    } else if (record.status !== 'done') {
-      // 팬 상세 요청: 아직 아무도 안 적었거나 내가 적은 업보만 적기·고치기
-      if (!record.request || record.requestMine) {
-        const reqButton = upboButton(record.request ? '✏️ 요청 고치기' : '📝 상세 요청', 'upbo-small-button', () => openUpboRequestEditor(page, record));
-        reqButton.title = record.request ? '내가 적은 상세 요청을 고쳐요' : '이 업보를 어떻게 해 줬으면 하는지 적어요 (예: 장발 A / 단발 B + 헤드셋)';
-        actions.append(reqButton);
-      }
-      if (boardUrl) { const link = upboBoardLink(boardUrl); link.classList.add('button-primary'); link.textContent = '📷 인증글 쓰기 ↗'; actions.append(link); }
     }
     if (actions.childElementCount) row.append(actions);
     list.append(row);
@@ -1999,6 +2027,11 @@ function renderUpboRowMenu(page, record, boardUrl) {
   if (record.status === 'doing') list.append(upboButton('⏳ 대기로', '', close(() => setUpboRecordStatus(page, [record.id], 'todo'))));
   if (boardUrl) { const link = upboBoardLink(boardUrl); link.className = 'button'; link.textContent = '📷 인증글 게시판 열기 ↗'; list.append(link); }
   list.append(upboButton(record.request ? '📝 요청 고치기·지우기' : '📝 요청 적기', '', close(() => openUpboRequestEditor(page, record))));
+  if (record.status !== 'done') {
+    const extend = upboButton('⏰ 1년 연장', '', close(() => extendUpboRecords(page, [record.id])));
+    extend.title = record.expiresAt ? `지금은 ${formatUpboDateTime(record.expiresAt)}에 자동 삭제돼요. 누르면 오늘부터 1년 보관해요.` : '오늘부터 1년 보관해요.';
+    list.append(extend);
+  }
   list.append(
     upboButton('✏️ 수정', '', close(() => openUpboSubmissionEditor(page, record, true))),
     upboButton('🗑 삭제', 'upbo-danger-button', close(() => deleteUpboRecord(page, record))),
@@ -2011,11 +2044,10 @@ function renderUpboRowMenu(page, record, boardUrl) {
   return menu;
 }
 
-// 팬 상세 요청(2026-12-08): 업보 기록 하나에 자유 입력으로 원하는 방식을 적는다. 처음 적은 계정만 고칠 수 있고 스트리머는 언제든 고친다
+// 상세 요청(2026-12-08, 12-11 개편): 스트리머·관리자만 적고 보는 업보별 메모(숲 재심사 — 후원자별 기록 비공개)
 function openUpboRequestEditor(page, record) {
   const state = upboStateFor(page.streamer.id);
-  if (state.saving) return;
-  const canManage = uiCan(state.canManage);
+  if (state.saving || !uiCan(state.canManage)) return;
   const dialog = document.createElement('dialog'); dialog.className = 'account-dialog upbo-editor-dialog';
   const form = document.createElement('form'); form.className = 'account-dialog-card upbo-editor-form';
   const heading = document.createElement('div'); heading.className = 'profile-editor-heading';
@@ -2027,7 +2059,7 @@ function openUpboRequestEditor(page, record) {
   const text = upboEditorField('원하는 방식', 'textarea', { maxlength: 300, rows: 4, placeholder: '예: 장발 A / 단발 B + 헤드셋 (안 되면 온마카세)' });
   text.field.value = record.request || '';
   const note = document.createElement('p'); note.className = 'upbo-editor-note';
-  note.textContent = canManage ? '스트리머는 요청을 고치거나 지울 수 있어요. 비우고 저장하면 지워져요.' : '업보 현황에 모두에게 보여요. 처음 적은 계정만 고칠 수 있고, 비우고 저장하면 지워져요.';
+  note.textContent = '스트리머·관리자만 보는 메모예요. 방송에서 들은 요청을 적어 두세요. 비우고 저장하면 지워져요.';
   const footer = document.createElement('div'); footer.className = 'profile-editor-footer upbo-editor-footer';
   const counter = document.createElement('small'); const count = () => { counter.textContent = `${text.field.value.length}/300`; }; count(); text.field.addEventListener('input', count);
   const buttons = document.createElement('div'); buttons.className = 'profile-editor-footer-actions';
@@ -2074,7 +2106,7 @@ function openUpboAddRecord(page) {
   item.label.append(datalist);
   const quantity = upboEditorField('수량', 'input', { type: 'number', min: 1, max: 1000000, step: 1, required: true, value: 1 });
   quantity.field.inputMode = 'numeric';
-  const note = document.createElement('p'); note.className = 'upbo-editor-note'; note.textContent = '추가한 업보는 업보 현황에 "✍ 직접 추가"로 공개돼요.';
+  const note = document.createElement('p'); note.className = 'upbo-editor-note'; note.textContent = '추가한 업보는 관리 화면에만 "✍ 직접 추가"로 보여요. 방문자에겐 항목별 대기 개수만 보여요.';
   const footer = document.createElement('div'); footer.className = 'profile-editor-footer upbo-editor-footer';
   const hint = document.createElement('small'); hint.textContent = '새 이름을 쓰면 업보 항목도 함께 만들어져요.';
   const buttons = document.createElement('div'); buttons.className = 'profile-editor-footer-actions';
@@ -2192,6 +2224,8 @@ async function setUpboRecordStatus(page, recordIds, status, isUndo = false) {
     state.records.forEach((record) => {
       if (!changed.has(record.id)) return;
       record.status = status; record.doneAt = status === 'done' ? Number(result.doneAt) || Date.now() : 0;
+      if (status === 'done') record.expiresAt = Number(result.doneExpiresAt) || 0;
+      else record.expiresAt = Math.max(Number(record.approvedAt) || 0, Number(record.extendedAt) || 0) + 365 * 86400000;
     });
     state.recordSelected && state.recordSelected.clear();
     state.summary = null;
@@ -2205,6 +2239,23 @@ async function setUpboRecordStatus(page, recordIds, status, isUndo = false) {
     state.saving = false;
     if (state.recordView !== 'list' && uiCan(state.canManage)) loadUpboSummary(page.streamer.id);
     refreshUpboSection(page.streamer.id);
+  }
+}
+
+// 자동 삭제 연장(2026-12-11): 대기·진행 중 업보를 오늘부터 1년 보관
+async function extendUpboRecords(page, recordIds) {
+  const state = upboStateFor(page.streamer.id);
+  if (!uiCan(state.canManage) || state.saving || !recordIds.length) return;
+  state.saving = true; refreshUpboSection(page.streamer.id);
+  try {
+    const result = (await callUpbo({ action: 'extendRecords', streamerId: page.streamer.id, recordIds })).data;
+    const changed = new Set(result.recordIds || []);
+    state.records.forEach((record) => { if (changed.has(record.id)) { record.extendedAt = Number(result.extendedAt) || Date.now(); record.expiresAt = Number(result.expiresAt) || 0; } });
+    showToast(`${changed.size}개 업보를 ${formatUpboDateTime(result.expiresAt)}까지 보관해요.`);
+  } catch (error) {
+    showToast(error.message || '연장하지 못했어요.');
+  } finally {
+    state.saving = false; refreshUpboSection(page.streamer.id);
   }
 }
 
@@ -2662,6 +2713,7 @@ async function loadUpboBoard(streamerId, pageType = 'initial') {
     if (pageType === 'initial') {
       state.items = Array.isArray(result.items) ? result.items : [];
       state.records = Array.isArray(result.records) ? result.records : [];
+      state.pendingSummary = Array.isArray(result.pendingSummary) ? result.pendingSummary : [];
       state.recordsHasMore = result.recordsHasMore === true;
       state.recordsNextCursor = result.recordsNextCursor || '';
       state.pending = Array.isArray(result.pending) ? result.pending : [];

@@ -2842,3 +2842,7 @@ html.tg-care-fs-lock :has(.tg-care.is-pseudo-fs){transform:none!important;filter
 /* 업보 팬 상세 요청(2026-12-08) */
 .upbo-record-copy .upbo-record-request{margin:3px 0 0;padding:6px 9px;border:1px dashed color-mix(in srgb,currentColor 30%,transparent);border-radius:9px;background:color-mix(in srgb,currentColor 6%,transparent);font-size:12px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
 .upbo-record-copy .upbo-record-request b{font-weight:800}
+
+/* 업보 비공개 개편(2026-12-11): 방문자 대기 요약·자동 삭제 예고 */
+.upbo-visitor-title { margin: 0 0 8px; font-size: 1rem; }
+.upbo-expiry-warn { color: #c2410c; font-weight: 600; }
