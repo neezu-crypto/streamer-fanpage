@@ -2036,7 +2036,7 @@ function renderUpboRecordList(page, state, records, canManage) {
     const head = document.createElement('header'); head.className = 'upbo-spin-head';
     const spins = group.records.reduce((sum, record) => sum + record.quantity, 0);
     const title = document.createElement('strong'); title.textContent = `🎡 ${upboDonorLabel(first)}`;
-    const meta = document.createElement('small'); meta.textContent = `당첨 ${spins.toLocaleString('ko-KR')}개 · ${formatUpboDateTime(first.approvedAt)}`;
+    const meta = document.createElement('small'); meta.textContent = `업보 ${spins.toLocaleString('ko-KR')}개 · ${formatUpboDateTime(first.approvedAt)}`;
     head.append(title, meta);
     const open = group.records.filter((record) => record.status !== 'done').map((record) => record.id);
     if (canManage && open.length > 1) head.append(upboButton(`모두 완료 (${open.length})`, 'upbo-small-button upbo-done-button', () => setUpboRecordStatus(page, open, 'done')));
@@ -2172,38 +2172,59 @@ function openUpboAddRecord(page) {
 }
 
 // 팬별·항목별: 관리자는 서버 요약(최근 2,000건), 방문자는 불러온 기록으로 묶는다
+// 팬별 보기(2026-12-11 개편): 자체 필터(할 일·완료·전체), 팬마다 상태별 '개수'(수량) 칩, 펼치면 업보 줄을 상태 칩과 함께
+const UPBO_FAN_FILTERS = [
+  { id: 'open', label: '할 일 있는 팬' },
+  { id: 'done', label: '완료만 있는 팬' },
+  { id: 'all', label: '전체' },
+];
+function upboQtyChips(source) {
+  const chips = document.createElement('span'); chips.className = 'upbo-qty-chips';
+  [['todo', '⏳ 대기'], ['doing', '🔄 진행'], ['done', '✅ 완료']].forEach(([status, label]) => {
+    const qty = Number(source[`${status}Qty`] ?? source[status]) || 0;
+    if (!qty) return;
+    const chip = document.createElement('span'); chip.className = `upbo-status-chip is-${status}`; chip.textContent = `${label} ${qty.toLocaleString('ko-KR')}`;
+    chips.append(chip);
+  });
+  return chips;
+}
 function renderUpboRecordGroups(page, state, records, view) {
   const wrap = document.createElement('div'); wrap.className = 'upbo-group-list';
   const summary = uiCan(state.canManage) && state.summary && !state.summaryLoading ? state.summary : null;
   if (uiCan(state.canManage) && state.summaryLoading) {
-    const loading = document.createElement('p'); loading.className = 'upbo-status is-loading'; loading.textContent = '요약을 불러오고 있어요.';
+    const loading = document.createElement('p'); loading.className = 'upbo-status is-loading'; loading.textContent = '팬별 업보를 불러오고 있어요.';
     wrap.append(loading); return wrap;
   }
   let groups;
   if (summary) {
-    groups = view === 'fans'
-      ? summary.fans.map((fan) => ({ title: upboDonorLabel(fan), todo: fan.todo, doing: fan.doing, done: fan.done, rows: fan.items }))
-      : summary.items.map((item) => ({ title: item.name, todo: item.todo, doing: item.doing, done: item.done, rows: [] }));
+    groups = summary.fans.map((fan) => ({ title: upboDonorLabel(fan), ...fan, rows: fan.items }));
   } else {
     const map = new Map();
     records.forEach((record) => {
-      const key = view === 'fans' ? (record.fanId || `nick:${record.nickname}`) : record.itemName;
-      const group = map.get(key) || { title: view === 'fans' ? upboDonorLabel(record) : record.itemName, todo: 0, doing: 0, done: 0, rowsMap: new Map() };
-      group[record.status] += 1;
-      if (view === 'fans') {
-        const row = group.rowsMap.get(record.itemName) || { name: record.itemName, todo: 0, doing: 0, done: 0 };
-        row[record.status] += 1; group.rowsMap.set(record.itemName, row);
-      }
+      const key = record.fanId || `nick:${record.nickname}`;
+      const group = map.get(key) || { title: upboDonorLabel(record), todo: 0, doing: 0, done: 0, todoQty: 0, doingQty: 0, doneQty: 0, rowsMap: new Map() };
+      group[record.status] += 1; group[`${record.status}Qty`] += record.quantity;
+      const row = group.rowsMap.get(record.itemName) || { name: record.itemName, todo: 0, doing: 0, done: 0, todoQty: 0, doingQty: 0, doneQty: 0 };
+      row[record.status] += 1; row[`${record.status}Qty`] += record.quantity; group.rowsMap.set(record.itemName, row);
       map.set(key, group);
     });
-    groups = [...map.values()].map((group) => ({ ...group, rows: [...group.rowsMap.values()] }))
-      .sort((a, b) => (b.todo + b.doing) - (a.todo + a.doing));
+    groups = [...map.values()].map((group) => ({ ...group, rows: [...group.rowsMap.values()] }));
   }
-  if (summary && state.recordFilter !== 'all') {
-    groups = groups.filter((group) => (state.recordFilter === 'done' ? group.done > 0 : group.todo + group.doing > 0));
-  }
+  const openQty = (g) => (Number(g.todoQty) || 0) + (Number(g.doingQty) || 0);
+  groups.sort((a, b) => openQty(b) - openQty(a));
+  if (!UPBO_FAN_FILTERS.some((filter) => filter.id === state.fanFilter)) state.fanFilter = 'open';
+  const counts = { open: groups.filter((g) => openQty(g) > 0).length, done: groups.filter((g) => !openQty(g) && g.done > 0).length, all: groups.length };
+  const bar = document.createElement('div'); bar.className = 'upbo-fan-filter'; bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', '팬 거르기');
+  UPBO_FAN_FILTERS.forEach((filter) => {
+    const button = upboButton(`${filter.label} ${counts[filter.id]}`, `upbo-small-button${state.fanFilter === filter.id ? ' is-active' : ''}`, () => { state.fanFilter = filter.id; refreshUpboSection(page.streamer.id); });
+    button.setAttribute('aria-pressed', String(state.fanFilter === filter.id));
+    bar.append(button);
+  });
+  wrap.append(bar);
+  if (state.fanFilter === 'open') groups = groups.filter((g) => openQty(g) > 0);
+  if (state.fanFilter === 'done') groups = groups.filter((g) => !openQty(g) && g.done > 0);
   if (!groups.length) {
-    const empty = document.createElement('p'); empty.className = 'upbo-inline-empty'; empty.textContent = '표시할 업보가 없어요.';
+    const empty = document.createElement('p'); empty.className = 'upbo-inline-empty'; empty.textContent = state.fanFilter === 'open' ? '할 일이 남은 팬이 없어요.' : '표시할 팬이 없어요.';
     wrap.append(empty); return wrap;
   }
   if (summary && summary.truncated) {
@@ -2211,21 +2232,18 @@ function renderUpboRecordGroups(page, state, records, view) {
     wrap.append(note);
   }
   groups.forEach((group) => {
-    const card = document.createElement('details'); card.className = 'upbo-group-card';
+    const card = document.createElement('details'); card.className = 'upbo-group-card upbo-fan-card';
     const head = document.createElement('summary');
     const name = document.createElement('strong'); name.textContent = group.title;
-    const nums = document.createElement('span'); nums.className = 'upbo-group-nums';
-    nums.textContent = `미완료 ${group.todo + group.doing} · 완료 ${group.done}`;
-    head.append(name, nums); card.append(head);
+    head.append(name, upboQtyChips(group)); card.append(head);
     if (group.rows.length) {
-      const ul = document.createElement('ul');
-      group.rows.forEach((row) => {
-        const li = document.createElement('li');
-        const open = row.todo + row.doing;
-        li.textContent = `${row.name} ×${open + row.done} (${row.done} 완료${open ? `, ${open} 남음` : ''})`;
-        ul.append(li);
+      const list = document.createElement('div'); list.className = 'upbo-fan-items';
+      [...group.rows].sort((a, b) => openQty(b) - openQty(a) || a.name.localeCompare(b.name, 'ko')).forEach((row) => {
+        const line = document.createElement('div'); line.className = `upbo-fan-item${openQty(row) ? '' : ' is-done'}`;
+        const label = document.createElement('span'); label.className = 'upbo-item-title'; label.textContent = row.name;
+        line.append(label, upboQtyChips(row)); list.append(line);
       });
-      card.append(ul);
+      card.append(list);
     }
     wrap.append(card);
   });

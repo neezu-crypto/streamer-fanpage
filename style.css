@@ -2860,3 +2860,20 @@ html.tg-care-fs-lock :has(.tg-care.is-pseudo-fs){transform:none!important;filter
 .upbo-spin-body{display:grid;gap:4px}
 .upbo-record-row.is-grouped{padding:7px 10px;border-radius:9px}
 .upbo-visitor-summary .upbo-record-copy strong{font-size:15px;font-weight:800}
+/* 상태 칩 대비 강화·팬별 보기(2026-12-11) */
+.upbo-status-chip{font-weight:700}
+.upbo-status-chip.is-todo{background:#f59e0b26;color:#c2710c}
+.upbo-status-chip.is-doing{background:#3b82f626;color:#2f6fd6}
+.upbo-status-chip.is-done{background:#22c55e26;color:#178a45}
+.upbo-fan-filter{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.upbo-fan-filter .is-active{border-color:#e0567f!important;color:#e0567f!important;font-weight:800}
+.upbo-qty-chips{display:inline-flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}
+.upbo-fan-card{border:1px solid color-mix(in srgb,currentColor 14%,transparent);border-radius:12px;padding:0;margin-bottom:6px;background:color-mix(in srgb,currentColor 3%,transparent)}
+.upbo-fan-card>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;cursor:pointer;list-style:none}
+.upbo-fan-card>summary::-webkit-details-marker{display:none}
+.upbo-fan-card>summary strong::before{content:'▸ ';opacity:.5}
+.upbo-fan-card[open]>summary strong::before{content:'▾ '}
+.upbo-fan-items{display:grid;gap:4px;padding:0 12px 10px}
+.upbo-fan-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:8px;background:color-mix(in srgb,currentColor 4%,transparent)}
+.upbo-fan-item .upbo-item-title{font-weight:700}
+.upbo-fan-item.is-done{opacity:.6}
