@@ -2750,7 +2750,7 @@ button.upbo-summary-card b{display:block;font-size:20px;color:var(--text);line-h
 #fanPageView:is(.fanpage-layout-1,.fanpage-layout-3,.fanpage-layout-4) .upbo-section input[type=checkbox]{border-color:#00000040;background:#fff}
 #fanPageView:is(.fanpage-layout-1,.fanpage-layout-3,.fanpage-layout-4) .upbo-section input[type=checkbox]:checked{background:var(--pink);border-color:var(--pink)}
 #fanPageView:is(.fanpage-layout-1,.fanpage-layout-3,.fanpage-layout-4) :is(.upbo-roulette-panel input:not([type=checkbox]),.upbo-roulette-panel select,.upbo-record-search){border-color:#0000001f;background:#fff;color:inherit}
-#fanPageView:is(.fanpage-layout-1,.fanpage-layout-3,.fanpage-layout-4) :is(.upbo-status-chip.is-todo){background:#0000000d;color:inherit}
+#fanPageView:is(.fanpage-layout-1,.fanpage-layout-3,.fanpage-layout-4) :is(.upbo-status-chip.is-todo){background:#f59e0b24;color:#b8650a}
 #fanPageView:is(.fanpage-layout-1,.fanpage-layout-3,.fanpage-layout-4) .upbo-status-chip.is-done{background:#22c55e1f;color:#1f8a4c}
 #fanPageView:is(.fanpage-layout-1,.fanpage-layout-3,.fanpage-layout-4) .upbo-roulette-notice{background:#f59e0b1f}
 #fanPageView:is(.fanpage-layout-1,.fanpage-layout-3,.fanpage-layout-4) .upbo-bulk-bar{background:#0000000a}
