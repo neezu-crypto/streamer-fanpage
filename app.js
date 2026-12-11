@@ -5338,8 +5338,10 @@ function openDesignPassPurchaseDialog(page, { onPurchased, layout = 3, gift = fa
   picker.hidden = !chooseLayout || choosable.length < 2;
   if (chooseLayout) {
     const legend = document.createElement('legend');
-    legend.textContent = '살 디자인을 골라 주세요. 어느 디자인이든 하나만 있으면 고급 템플릿이 열려요.';
-    picker.append(legend);
+    legend.textContent = '살 디자인 고르기';
+    const hint = document.createElement('small');
+    hint.textContent = '어느 디자인이든 하나만 있으면 고급 템플릿이 열려요.';
+    picker.append(legend, hint);
     choosable.forEach((n) => {
       const label = document.createElement('label');
       const input = document.createElement('input');
