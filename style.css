@@ -2877,3 +2877,4 @@ html.tg-care-fs-lock :has(.tg-care.is-pseudo-fs){transform:none!important;filter
 .upbo-fan-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:8px;background:color-mix(in srgb,currentColor 4%,transparent)}
 .upbo-fan-item .upbo-item-title{font-weight:700}
 .upbo-fan-item.is-done{opacity:.6}
+.upbo-item-all{justify-self:end;margin-top:4px}

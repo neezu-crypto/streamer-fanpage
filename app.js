@@ -1788,6 +1788,7 @@ function renderUpboSection(page) {
   const tabs = [
     { id: 'records', label: '📋 업보 현황' },
     { id: 'fans', label: '👥 팬별' },
+    { id: 'items', label: '🎁 업보별' },
     ...(canManage ? [{ id: 'roulette', label: '🎡 룰렛 설정 (준비중)' }] : []),
   ];
   if (!tabs.some((tab) => tab.id === state.activeTab)) state.activeTab = 'records';
@@ -1806,7 +1807,7 @@ function renderUpboSection(page) {
       if (state.activeTab === tab.id) return;
       state.activeTab = tab.id;
       if (tab.id === 'fans') markFansSeen();
-      if (tab.id === 'fans' && canManage) loadUpboSummary(page.streamer.id);
+      if ((tab.id === 'fans' || tab.id === 'items') && canManage) loadUpboSummary(page.streamer.id);
       refreshUpboSection(page.streamer.id);
     });
     button.id = `upbo-tab-${tab.id}`; button.setAttribute('role', 'tab');
@@ -1821,6 +1822,12 @@ function renderUpboSection(page) {
     const panel = document.createElement('section'); panel.className = 'upbo-subsection upbo-fans-panel';
     panel.id = 'upbo-panel-fans'; panel.setAttribute('role', 'tabpanel'); panel.setAttribute('aria-labelledby', 'upbo-tab-fans');
     panel.append(renderUpboRecordGroups(page, state, state.records, 'fans'));
+    section.append(panel);
+  }
+  if (state.activeTab === 'items') {
+    const panel = document.createElement('section'); panel.className = 'upbo-subsection upbo-fans-panel';
+    panel.id = 'upbo-panel-items'; panel.setAttribute('role', 'tabpanel'); panel.setAttribute('aria-labelledby', 'upbo-tab-items');
+    panel.append(renderUpboItemGroups(page, state));
     section.append(panel);
   }
   if (state.activeTab === 'roulette' && canManage) section.append(renderUpboRouletteSettings(page, state));
@@ -2246,6 +2253,54 @@ function renderUpboRecordGroups(page, state, records, view) {
       card.append(list);
     }
     wrap.append(card);
+  });
+  return wrap;
+}
+
+// 업보별 보기(2026-12-11): 같은 업보를 누구에게 몇 개 해 줘야 하는지 — 반복 작업(예: 손편지 여러 장)을 한 번에 처리
+function renderUpboItemGroups(page, state) {
+  const wrap = document.createElement('div'); wrap.className = 'upbo-group-list';
+  if (state.summaryLoading || !state.summary) {
+    const loading = document.createElement('p'); loading.className = 'upbo-status is-loading'; loading.textContent = '업보별 목록을 불러오고 있어요.';
+    if (!state.summaryLoading && !state.summary) loadUpboSummary(page.streamer.id);
+    wrap.append(loading); return wrap;
+  }
+  const openQty = (g) => (Number(g.todoQty) || 0) + (Number(g.doingQty) || 0);
+  const items = (state.summary.items || []).filter((item) => openQty(item) > 0);
+  const help = document.createElement('p'); help.className = 'upbo-help';
+  help.textContent = '남은 업보를 종류별로 모았어요. 펼치면 누구에게 몇 개 해 줘야 하는지 먼저 당첨된 순서로 보여요.';
+  wrap.append(help);
+  if (!items.length) {
+    const empty = document.createElement('p'); empty.className = 'upbo-inline-empty'; empty.textContent = '남은 업보가 없어요.';
+    wrap.append(empty); return wrap;
+  }
+  items.forEach((item) => {
+    const card = document.createElement('details'); card.className = 'upbo-group-card upbo-fan-card';
+    if (state.openItemCards && state.openItemCards.has(item.name)) card.open = true;
+    card.addEventListener('toggle', () => { state.openItemCards = state.openItemCards || new Set(); card.open ? state.openItemCards.add(item.name) : state.openItemCards.delete(item.name); });
+    const head = document.createElement('summary');
+    const name = document.createElement('strong'); name.textContent = item.name;
+    const people = document.createElement('small'); people.className = 'upbo-record-meta'; people.textContent = ` ${(item.fans || []).length}명`;
+    name.append(people);
+    head.append(name, upboQtyChips({ todoQty: item.todoQty, doingQty: item.doingQty })); card.append(head);
+    const list = document.createElement('div'); list.className = 'upbo-fan-items';
+    const allIds = [];
+    (item.fans || []).forEach((fan) => {
+      allIds.push(...(fan.recordIds || []));
+      const line = document.createElement('div'); line.className = 'upbo-fan-item';
+      const label = document.createElement('span'); label.className = 'upbo-item-title'; label.textContent = upboDonorLabel(fan);
+      const right = document.createElement('span'); right.className = 'upbo-qty-chips';
+      right.append(upboQtyChips(fan));
+      const done = upboButton('완료', 'upbo-small-button upbo-done-button', () => setUpboRecordStatus(page, fan.recordIds || [], 'done'));
+      done.disabled = state.saving || !(fan.recordIds || []).length; done.title = `${upboDonorLabel(fan)}님의 ${item.name}을(를) 모두 완료해요`;
+      right.append(done);
+      line.append(label, right); list.append(line);
+    });
+    if (allIds.length > 1) {
+      const all = upboButton(`이 업보 모두 완료 (${(item.fans || []).length}명)`, 'upbo-small-button upbo-done-button upbo-item-all', () => setUpboRecordStatus(page, allIds.slice(0, 100), 'done'));
+      all.disabled = state.saving; list.append(all);
+    }
+    card.append(list); wrap.append(card);
   });
   return wrap;
 }
