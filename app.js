@@ -3175,6 +3175,15 @@ function refreshKawaiiHeroActions() {
   if (actions && actions._page && currentPage && actions._page.streamer.id === currentPage.streamer.id) fillKawaiiHeroActions(actions);
 }
 
+//  팬캐릭터 이미지 주소(서버와 같은 규칙): SOOP 게시판 이미지(stimg.sooplive.com/NORMAL_BBS/…)만 허용
+function fanCharacterImageUrl(value) {
+  if (typeof value !== 'string' || !value.trim() || value.length > 300) return '';
+  try {
+    const u = new URL(value.trim());
+    if (u.protocol !== 'https:' || u.hostname !== 'stimg.sooplive.com' || u.username || u.password || u.port || u.search || u.hash) return '';
+    return /^\/NORMAL_BBS\/\d{1,4}\/\d{1,15}\/[A-Za-z0-9]{1,40}\.(?:png|jpe?g|gif|webp)$/i.test(u.pathname) ? `https://stimg.sooplive.com${u.pathname}` : '';
+  } catch (_) { return ''; }
+}
 function renderKawaiiWelcome(page, onSectionNavigate = (sectionId) => {
   document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }) {
@@ -3200,7 +3209,9 @@ function renderKawaiiWelcome(page, onSectionNavigate = (sectionId) => {
   const mascot = document.createElement('button'); mascot.type = 'button'; mascot.className = 'fanpage-kawaii-mascot';
   const usesDoodleMascot = document.body.classList.contains('fanpage-layout-three-active');
   mascot.classList.toggle('fanpage-doodle-mascot', usesDoodleMascot);
-  mascot.setAttribute('aria-label', usesDoodleMascot ? '스케치북 요정 반응 보기' : '달토끼 캐릭터 표정 바꾸기');
+  const fanCharacterUrl = fanCharacterImageUrl(page.profile?.fanCharacterImageUrl);
+  mascot.classList.toggle('fanpage-fan-character', !!fanCharacterUrl);
+  mascot.setAttribute('aria-label', fanCharacterUrl ? `${page.streamer.nickname} 팬캐릭터 반응 보기` : (usesDoodleMascot ? '스케치북 요정 반응 보기' : '달토끼 캐릭터 표정 바꾸기'));
   mascot.setAttribute('aria-pressed', 'false');
   const idle = document.createElement('img'); idle.className = 'fanpage-kawaii-mascot-idle';
   idle.src = usesDoodleMascot
@@ -3216,7 +3227,18 @@ function renderKawaiiWelcome(page, onSectionNavigate = (sectionId) => {
     : 'assets/fanpage-kawaii/moon-bunny-wink.webp';
   wink.alt = ''; wink.setAttribute('aria-hidden', 'true');
   wink.loading = 'lazy'; wink.decoding = 'async';
-  mascot.append(idle, wink);
+  if (fanCharacterUrl) {
+    //  스트리머가 등록한 팬캐릭터(SOOP 게시판 이미지)로 교체. 불러오지 못하면 기본 마스코트로 되돌린다.
+    const defaults = { idle: idle.src, wink: wink.src, alt: idle.alt };
+    idle.referrerPolicy = 'no-referrer'; idle.src = fanCharacterUrl; idle.alt = `${page.streamer.nickname} 팬캐릭터`;
+    wink.remove();
+    idle.addEventListener('error', () => {
+      mascot.classList.remove('fanpage-fan-character');
+      idle.src = defaults.idle; idle.alt = defaults.alt; wink.src = defaults.wink; mascot.append(wink);
+    }, { once: true });
+  }
+  mascot.append(idle);
+  if (!fanCharacterUrl) mascot.append(wink);
   const setMascotMood = (isWinking) => {
     mascot.classList.toggle('is-winking', isWinking);
     mascot.setAttribute('aria-pressed', String(isWinking));
@@ -6143,24 +6165,32 @@ function renderFanPage(page, options = {}) {
   if (usesKawaiiLayout && layoutDesign !== 5) view.append(renderKawaiiWelcome(page, navigateToFanPageSection));
   view.append(section);
   let fanCharacterCard = null;
-  if (String(page.streamer.id || '').toLowerCase() === 'yuhatty') {
+  //  팬캐릭터 카드(팬 활동 탭, OGQ와 나란히): 마스코트가 없는 디자인(2·4·5)에서 스트리머가 등록한 이미지를 보여 준다.
+  //  디자인 1·3은 마스코트 자리에 보여 주므로 카드를 만들지 않는다. 등록 전 유하띠는 기존 고정 이미지를 유지한다.
+  const registeredFanCharacter = fanCharacterImageUrl(page.profile?.fanCharacterImageUrl);
+  const legacyFanCharacter = !registeredFanCharacter && String(page.streamer.id || '').toLowerCase() === 'yuhatty'
+    ? 'https://stimg.sooplive.com/NORMAL_BBS/9/24898419/45496758cfde40ffd.gif' : '';
+  const fanCharacterCardUrl = legacyFanCharacter || (registeredFanCharacter && ![1, 3].includes(layoutDesign) ? registeredFanCharacter : '');
+  if (fanCharacterCardUrl) {
     const character = document.createElement('section');
     character.className = 'fan-character-card';
-    character.setAttribute('aria-label', '유하띠 팬 캐릭터');
+    character.setAttribute('aria-label', `${page.streamer.nickname} 팬 캐릭터`);
     const characterCopy = document.createElement('div');
     characterCopy.className = 'fan-character-copy';
     const characterEyebrow = document.createElement('p');
     characterEyebrow.className = 'eyebrow';
-    characterEyebrow.textContent = 'YUHATTI FAN CHARACTER';
+    characterEyebrow.textContent = 'FAN CHARACTER';
     const characterTitle = document.createElement('h2');
-    characterTitle.textContent = '유하띠 팬 캐릭터';
+    characterTitle.textContent = `${page.streamer.nickname} 팬 캐릭터`;
     characterCopy.append(characterEyebrow, characterTitle);
     const characterImage = document.createElement('img');
     characterImage.className = 'fan-character-image';
-    characterImage.src = 'https://stimg.sooplive.com/NORMAL_BBS/9/24898419/45496758cfde40ffd.gif';
-    characterImage.alt = '유하띠 팬 캐릭터';
+    characterImage.referrerPolicy = 'no-referrer';
+    characterImage.src = fanCharacterCardUrl;
+    characterImage.alt = `${page.streamer.nickname} 팬 캐릭터`;
     characterImage.loading = 'lazy';
     characterImage.decoding = 'async';
+    characterImage.addEventListener('error', () => { character.hidden = true; }, { once: true });
     character.append(characterCopy, characterImage);
     fanCharacterCard = character;
   }
@@ -6569,6 +6599,7 @@ function renderFanPage(page, options = {}) {
       ['youtubeChannelUrl', 'YouTube 채널 링크', 300],
       ['cafeUrl', '네이버 카페 주소', 300],
       ['ogqEmoticonUrl', 'OGQ 이모티콘 링크', 300],
+      ['fanCharacterImageUrl', '팬캐릭터 이미지 주소', 300],
     ];
     const inputMap = {};
     const bannerEditors = {};
@@ -6583,6 +6614,7 @@ function renderFanPage(page, options = {}) {
       const input = key === 'scheduleText' ? document.createElement('textarea') : document.createElement('input');
       input.name = key; input.maxLength = maxLength;
       if (key === 'rouletteUrl' || key === 'youtubeChannelUrl' || key === 'cafeUrl' || key === 'ogqEmoticonUrl') { input.type = 'url'; input.placeholder = 'https://'; }
+      if (key === 'fanCharacterImageUrl') { input.type = 'url'; input.placeholder = 'https://stimg.sooplive.com/NORMAL_BBS/…'; }
       input.value = key === 'contents' ? (profile.contents || []).join(', ') : (profile[key] || '');
       wrapper.append(input);
       if (key === 'rouletteUrl') {
@@ -6607,6 +6639,12 @@ function renderFanPage(page, options = {}) {
         const hint = document.createElement('small');
         hint.className = 'profile-editor-hint';
         hint.textContent = '공개 SOOP OGQ 이모티콘 상품 주소를 등록하면 대표 이미지 미리보기를 표시합니다.';
+        wrapper.append(hint);
+      }
+      if (key === 'fanCharacterImageUrl') {
+        const hint = document.createElement('small');
+        hint.className = 'profile-editor-hint';
+        hint.textContent = 'SOOP 방송국 게시글에 올린 이미지의 주소(stimg.sooplive.com/NORMAL_BBS/…)만 쓸 수 있어요. 디자인 1·3은 마스코트 자리, 나머지 디자인은 팬 활동 탭의 팬 캐릭터 카드에 보여요.';
         wrapper.append(hint);
       }
       grid.append(wrapper); inputMap[key] = input;
@@ -6664,7 +6702,7 @@ function renderFanPage(page, options = {}) {
             fanNickname: value('fanNickname'), fandomName: value('fandomName'),
             contents: value('contents').split(',').map((item) => item.trim()).filter(Boolean),
             scheduleText: value('scheduleText'), rouletteUrl: value('rouletteUrl'),
-            youtubeChannelUrl: value('youtubeChannelUrl'), cafeUrl: value('cafeUrl'), ogqEmoticonUrl: value('ogqEmoticonUrl'),
+            youtubeChannelUrl: value('youtubeChannelUrl'), cafeUrl: value('cafeUrl'), ogqEmoticonUrl: value('ogqEmoticonUrl'), fanCharacterImageUrl: value('fanCharacterImageUrl'),
             topBannerImageUrls, bottomBannerImageUrls,
             bottomBannerLayout: bottomBannerLayout.value === 'grid-2x3' ? 'grid-2x3' : 'stacked',
             competitionHistory: Array.isArray(currentPage.profile?.competitionHistory) ? currentPage.profile.competitionHistory : [],

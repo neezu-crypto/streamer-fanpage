@@ -5302,3 +5302,7 @@ body.fanpage-layout-three-active #fanPageView.fanpage-layout-3 .profile-intro-li
 body.fanpage-layout-three-active #fanPageView.fanpage-layout-3 .profile-intro-link:hover { background: #fff1e6 none !important; transform: translateY(-1px) !important; }
 body.fanpage-layout-three-active #fanPageView.fanpage-layout-3 .profile-intro-link::before,
 body.fanpage-layout-three-active #fanPageView.fanpage-layout-3 .profile-intro-link::after { content: none !important; display: none !important; }
+/* 팬캐릭터(스트리머가 등록한 SOOP 게시판 이미지): 표정 교체 대신 살짝 튀어 오르기, 비율 유지 */
+.fanpage-kawaii-mascot.fanpage-fan-character img { aspect-ratio: 1; object-fit: contain; }
+.fanpage-kawaii-mascot.fanpage-fan-character.is-winking .fanpage-kawaii-mascot-idle { opacity: 1; transform: translateY(-4px) scale(1.04); transition: opacity .18s, transform .22s; }
+@media (prefers-reduced-motion: reduce) { .fanpage-kawaii-mascot.fanpage-fan-character.is-winking .fanpage-kawaii-mascot-idle { transform: none; } }
