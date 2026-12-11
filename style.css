@@ -1945,6 +1945,9 @@ dialog.weekly-template-preview-dialog{width:min(1100px,calc(100% - 32px));max-wi
 .design-pass-dialog-card h2{margin:0}
 .design-pass-lead{margin:0;font-weight:700}
 .design-pass-benefits{margin:0;padding-left:1.2em;display:grid;gap:4px;font-size:.92rem}
+.design-pass-picker{margin:0;padding:8px 10px;border:1px solid rgba(127,127,127,.35);border-radius:10px;display:grid;gap:6px;font-size:.92rem}
+.design-pass-picker legend{padding:0 4px;font-size:.88rem}
+.design-pass-picker label{display:flex;align-items:center;gap:6px;cursor:pointer;min-height:32px}
 .design-pass-balance{margin:0;font-weight:700}
 .design-pass-notice{margin:0;font-size:.84rem;opacity:.85;line-height:1.5}
 .design-pass-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px}

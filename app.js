@@ -5163,16 +5163,20 @@ function renderOwnerChecklist(page, selectTab) {
   return box;
 }
 
-//  ---- 유료 디자인 이용권(디자인 3·4 각각 영구제, 100캐시) 공용 도우미 ----
+//  ---- 유료 디자인 이용권(디자인 3·4 각각 영구제, 30캐시) 공용 도우미 ----
 const DESIGN_PASS_PREVIEW_SECONDS = 60;
 const PAID_FANPAGE_LAYOUTS = [3, 4, 5];
 function isPaidLayout(layout) { return PAID_FANPAGE_LAYOUTS.includes(Number(layout)); }
 const DESIGN_PASS_LABELS = { 3: '디자인 3(손그림 스티커북)', 4: '디자인 4(포토카드 바인더)', 5: '디자인 5(이불 덮어주기)' };
+//  숫자 뒤 조사: 받침 있는 숫자(0·1·3·6·7·8)는 앞 형태, 없으면 뒤 형태.
+function numberJosa(n, withBatchim, withoutBatchim) {
+  return [0, 1, 3, 6, 7, 8].includes(Math.abs(Number(n)) % 10) ? withBatchim : withoutBatchim;
+}
 function designPassOwned(page, layout = 3) {
   return isAdminUser === true || page?.designPass?.[`layout${Number(layout)}`] === true;
 }
 function designPassPriceCash(page) {
-  return Number(page?.designPass?.priceCash) > 0 ? Number(page.designPass.priceCash) : 100;
+  return Number(page?.designPass?.priceCash) > 0 ? Number(page.designPass.priceCash) : 30;
 }
 function formatPreviewRemaining(totalSeconds) {
   const seconds = Math.max(0, Math.ceil(totalSeconds));
@@ -5290,9 +5294,12 @@ function startDesignPreview(page, savedLayout, layout = 3) {
   };
 }
 
-function openDesignPassPurchaseDialog(page, { onPurchased, layout = 3, gift = false } = {}) {
+function openDesignPassPurchaseDialog(page, { onPurchased, layout = 3, gift = false, chooseLayout = false } = {}) {
   layout = isPaidLayout(layout) ? Number(layout) : 3;
-  const passKey = `layout${layout}`;
+  //  chooseLayout: 주간 일정표처럼 디자인과 무관한 곳에서 열 때 살 디자인을 고르게 한다. 아직 없는 유료 디자인만 보여 준다.
+  const choosable = chooseLayout ? PAID_FANPAGE_LAYOUTS.filter((n) => !designPassOwned(page, n)) : [];
+  if (choosable.length && !choosable.includes(layout)) layout = choosable[0];
+  let passKey = `layout${layout}`;
   const streamerId = page.streamer.id;
   const priceCash = designPassPriceCash(page);
   document.getElementById('designPassDialog')?.remove();
@@ -5302,7 +5309,6 @@ function openDesignPassPurchaseDialog(page, { onPurchased, layout = 3, gift = fa
   const card = document.createElement('div');
   card.className = 'account-dialog-card design-pass-dialog-card';
   const title = document.createElement('h2');
-  title.textContent = gift ? `디자인 ${layout} 선물하기` : `디자인 ${layout} 이용권`;
   const lead = document.createElement('p');
   lead.className = 'design-pass-lead';
   lead.textContent = gift
@@ -5310,7 +5316,7 @@ function openDesignPassPurchaseDialog(page, { onPurchased, layout = 3, gift = fa
     : `${priceCash}캐시로 한 번 구매하면 계속 쓸 수 있어요.`;
   const list = document.createElement('ul');
   list.className = 'design-pass-benefits';
-  (gift ? [
+  const benefits = () => (gift ? [
     `${DESIGN_PASS_LABELS[layout]} 레이아웃`,
     '주간 일정표의 고급 템플릿 9종 전체',
     '디자인을 바꿀지는 스트리머가 정해요',
@@ -5320,7 +5326,34 @@ function openDesignPassPurchaseDialog(page, { onPurchased, layout = 3, gift = fa
     '주간 일정표의 고급 템플릿 9종 전체 (어떤 디자인에서도 사용)',
     '다른 유료 디자인은 따로 구매해요',
     '이 팬페이지에 적용되며 다른 계정·페이지로 옮길 수 없어요',
-  ]).forEach((text) => { const li = document.createElement('li'); li.textContent = text; list.append(li); });
+  ]);
+  const syncLayoutTexts = () => {
+    title.textContent = chooseLayout ? (gift ? '유료 디자인 선물하기' : '유료 디자인 이용권') : gift ? `디자인 ${layout} 선물하기` : `디자인 ${layout} 이용권`;
+    list.replaceChildren(...benefits().map((text) => { const li = document.createElement('li'); li.textContent = text; return li; }));
+  };
+  syncLayoutTexts();
+  //  살 디자인 고르기(chooseLayout일 때만). 어느 유료 디자인이든 하나만 있으면 고급 템플릿이 열린다고 안내한다.
+  const picker = document.createElement('fieldset');
+  picker.className = 'design-pass-picker';
+  picker.hidden = !chooseLayout || choosable.length < 2;
+  if (chooseLayout) {
+    const legend = document.createElement('legend');
+    legend.textContent = '살 디자인을 골라 주세요. 어느 디자인이든 하나만 있으면 고급 템플릿이 열려요.';
+    picker.append(legend);
+    choosable.forEach((n) => {
+      const label = document.createElement('label');
+      const input = document.createElement('input');
+      input.type = 'radio'; input.name = 'designPassPickLayout'; input.value = String(n); input.checked = n === layout;
+      input.addEventListener('change', () => {
+        if (!input.checked || busy) return;
+        layout = n; passKey = `layout${layout}`;
+        syncLayoutTexts();
+        refreshBalance();
+      });
+      label.append(input, ` ${DESIGN_PASS_LABELS[n]}`);
+      picker.append(label);
+    });
+  }
   const balance = document.createElement('p');
   balance.className = 'design-pass-balance';
   balance.setAttribute('role', 'status');
@@ -5341,7 +5374,7 @@ function openDesignPassPurchaseDialog(page, { onPurchased, layout = 3, gift = fa
   charge.target = '_blank'; charge.rel = 'noopener noreferrer';
   charge.textContent = '통합 캐시 충전하기 ↗'; charge.hidden = true;
   actions.append(cancel, charge, pay);
-  card.append(title, lead, list, balance, notice, actions);
+  card.append(title, lead, picker, list, balance, notice, actions);
   dialog.append(card);
   document.body.append(dialog);
   let busy = false;
@@ -5710,8 +5743,9 @@ function renderFanPageLayoutDesignDialog(page, activeLayout) {
     const layout = passPanelLayout();
     const owned = designPassOwned(target, layout);
     const adminOwned = target.designPass?.[`layout${layout}`] === true;
-    passPanel.hidden = owned;
-    passText.textContent = `디자인 ${layout}은 이용권 구매자 전용이에요(디자인마다 따로 구매). 이용권이 있으면 주간 일정표의 고급 템플릿도 쓸 수 있어요. 지금은 1분 동안 미리볼 수 있어요.`;
+    //  무료 디자인을 고른 동안에는 구매 안내를 숨긴다(유료 디자인을 골랐을 때만 그 디자인의 구매 버튼).
+    passPanel.hidden = owned || !isPaidLayout(draftLayout);
+    passText.textContent = `디자인 ${layout}${numberJosa(layout, '은', '는')} 이용권 구매자 전용이에요(디자인마다 따로 구매). 이용권이 있으면 주간 일정표의 고급 템플릿도 쓸 수 있어요. 지금은 1분 동안 미리볼 수 있어요.`;
     buy.textContent = `디자인 ${layout} 이용권 구매 · ${designPassPriceCash(page)}캐시 (영구)`;
     adminPassRow.hidden = isAdminUser !== true;
     adminPassButton.textContent = adminOwned ? `관리자: 디자인 ${layout} 이용권 회수` : `관리자: 디자인 ${layout} 이용권 부여`;
@@ -5720,8 +5754,8 @@ function renderFanPageLayoutDesignDialog(page, activeLayout) {
         stopDesignPreview();
         syncPassPanel();
         status.textContent = Number(draftLayout) === layout
-          ? `이용권을 구매했어요. 디자인 ${layout}을 저장할게요.`
-          : `이용권을 구매했어요. 이제 디자인 ${layout}을 고르면 바로 저장돼요.`;
+          ? `이용권을 구매했어요. 디자인 ${layout}${numberJosa(layout, '을', '를')} 저장할게요.`
+          : `이용권을 구매했어요. 이제 디자인 ${layout}${numberJosa(layout, '을', '를')} 고르면 바로 저장돼요.`;
         layoutOptions.querySelectorAll('.profile-layout-option-copy small').forEach((small, index) => {
           if (layoutOptionsData[index]?.[0] === layout) small.textContent = layoutOptionsData[index][2];
         });
@@ -5754,7 +5788,7 @@ function renderFanPageLayoutDesignDialog(page, activeLayout) {
   syncPassPanel();
   const unownedPaid = PAID_FANPAGE_LAYOUTS.filter((n) => !designPassOwned(page, n) && n !== initialLayout);
   if (unownedPaid.length) {
-    status.textContent = `디자인 ${unownedPaid.join('·')}는 구매자 전용이에요. 선택하면 1분 동안 미리볼 수 있어요.`;
+    status.textContent = `디자인 ${unownedPaid.join('·')}${numberJosa(unownedPaid[unownedPaid.length - 1], '은', '는')} 구매자 전용이에요. 선택하면 1분 동안 미리볼 수 있어요.`;
   }
   layoutChoice.append(layoutLegend, layoutOptions);
   card.append(headingRow, intro, layoutChoice, passPanel, adminPassRow, status);
@@ -12545,6 +12579,7 @@ function renderWeeklyScheduleDialog(page) {
   }
   templateBuy.addEventListener('click', () => {
     openDesignPassPurchaseDialog(page, {
+      chooseLayout: true,
       onPurchased: () => {
         const wasPreviewing = state.previewingStarlight;
         starlightPreviewTimer?.stop(); starlightPreviewTimer = null;
