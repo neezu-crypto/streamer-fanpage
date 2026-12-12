@@ -369,6 +369,10 @@ function publishFanpageEmoteContext(page) {
     streamerId: page && page.streamer ? String(page.streamer.id || '').trim().toLowerCase() : '',
     isStreamerOwner: !!(page && page.isStreamerOwner),
     decorations: page && Array.isArray(page.decorations) ? page.decorations : [],
+    //  팬 스티커(2026-12-12): 현재 디자인 번호와 유료 디자인 미리보기 여부. 미리보기 중에는 팬 스티커를 숨기고 붙이기도 막는다.
+    //  미인증 기본 팬페이지는 팬 스티커를 받지 않으므로 0(숨김·붙이기 막음).
+    layout: page && page.unverified !== true && page.profile && [1, 2, 3, 4, 5].includes(Number(page.profile.layoutDesign)) ? Number(page.profile.layoutDesign) : 0,
+    previewing: (() => { try { return !!designPreview; } catch (_) { return false; } })(),
   };
   window.__streamerFanPageEmotes = context;
   window.__gameSeriesEmoteRoomId = context.streamerId || 'public';
@@ -5223,9 +5227,11 @@ function designPreviewSavedLayout(streamerId) {
   return designPreview && designPreview.streamerId === streamerId ? designPreview.savedLayout : null;
 }
 function stopDesignPreview() {
+  const wasPreviewing = !!designPreview;
   designPreview?.timer.stop();
   designPreview = null;
   document.getElementById('designPreviewBar')?.remove();
+  if (wasPreviewing && currentPage) publishFanpageEmoteContext(currentPage);
 }
 //  2026-11-20 미리보기 띠: 이용권 없는 유료 디자인을 미리보는 동안 화면 위에 남은 시간과 [이용권 구매]·[그만 보기]를 띄운다.
 //  디자인을 고른 본인 화면에만 생긴다(방문자에게는 미리보기 자체가 없음). 서버 호출 없음, 다시 그려도 사라지지 않게 body에 둔다.
@@ -5292,6 +5298,7 @@ function startDesignPreview(page, savedLayout, layout = 3) {
       onEnd: () => endDesignPreview('미리보기 시간이 끝나 저장된 디자인으로 돌아왔어요.'),
     }),
   };
+  publishFanpageEmoteContext(page);
 }
 
 function openDesignPassPurchaseDialog(page, { onPurchased, layout = 3, gift = false, chooseLayout = false } = {}) {
