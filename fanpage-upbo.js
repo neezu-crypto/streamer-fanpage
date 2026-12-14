@@ -168,6 +168,35 @@ function upboDonorLabel(entry) {
   const fanId = String(entry && entry.fanId || '');
   return fanId ? `${nickname}(${fanId})` : nickname;
 }
+// 후원자 표시(2026-12-14): 프로필 사진 + 닉네임. 숲 아이디가 있으면 누르면 그 팬 방송국 글쓰기가 새 탭으로 열린다.
+//  사진은 숲 공개 프로필 주소에서 바로 불러오고(저장 안 함), 없으면 첫 글자 동그라미로 둔다.
+const UPBO_FAN_ID_RE = /^[a-z0-9_]{3,24}$/i;
+function upboDonorNode(entry, { prefix = '' } = {}) {
+  const wrap = document.createElement('span'); wrap.className = 'upbo-donor';
+  const nickname = String(entry && entry.nickname || '');
+  const fanId = String(entry && entry.fanId || '').trim().toLowerCase();
+  const valid = UPBO_FAN_ID_RE.test(fanId);
+  const avatar = document.createElement('span'); avatar.className = 'upbo-donor-avatar'; avatar.setAttribute('aria-hidden', 'true');
+  avatar.textContent = (nickname || '?').slice(0, 1);
+  if (valid) {
+    const img = document.createElement('img'); img.alt = ''; img.loading = 'lazy'; img.referrerPolicy = 'no-referrer'; img.decoding = 'async';
+    const path = `/LOGO/${fanId.slice(0, 2)}/${fanId}/${fanId}.jpg`;
+    const candidates = [`https://stimg.sooplive.com${path}`, `https://profile.img.sooplive.com${path}`];
+    img.addEventListener('error', () => { candidates.shift(); if (candidates.length) img.src = candidates[0]; else img.remove(); });
+    img.addEventListener('load', () => avatar.classList.add('has-image'));
+    img.src = candidates[0];
+    avatar.append(img);
+  }
+  const label = valid ? document.createElement('a') : document.createElement('span');
+  label.className = 'upbo-donor-name'; label.textContent = `${prefix}${upboDonorLabel(entry)}`;
+  if (valid) {
+    label.href = `https://www.sooplive.com/station/${encodeURIComponent(fanId)}/post/write`;
+    label.target = '_blank'; label.rel = 'noopener noreferrer';
+    label.title = `${nickname}님 방송국 글쓰기 열기`;
+  }
+  wrap.append(avatar, label);
+  return wrap;
+}
 function upboRecordBoardUrl(record, state) {
   if (record.boardUrl) return record.boardUrl;
   const item = state.items.find((candidate) => candidate.id === record.itemId);
@@ -296,7 +325,7 @@ function renderUpboRecordList(page, state, records, canManage) {
     copy.append(nameLine);
     if (!grouped) {
       const detail = document.createElement('small'); detail.className = 'upbo-record-meta';
-      detail.textContent = `${upboDonorLabel(record)} · ${record.source === 'roulette' ? '🎡 룰렛' : '✍ 직접 추가'} · ${formatUpboDateTime(record.approvedAt)}`;
+      detail.append(upboDonorNode(record), ` · ${record.source === 'roulette' ? '🎡 룰렛' : '✍ 직접 추가'} · ${formatUpboDateTime(record.approvedAt)}`);
       copy.append(detail);
     }
     if (record.status === 'done' && record.doneAt) {
@@ -331,7 +360,7 @@ function renderUpboRecordList(page, state, records, canManage) {
     const card = document.createElement('section'); card.className = 'upbo-spin-card';
     const head = document.createElement('header'); head.className = 'upbo-spin-head';
     const spins = group.records.reduce((sum, record) => sum + record.quantity, 0);
-    const title = document.createElement('strong'); title.textContent = `🎡 ${upboDonorLabel(first)}`;
+    const title = document.createElement('strong'); title.append('🎡 ', upboDonorNode(first));
     const meta = document.createElement('small'); meta.textContent = `업보 ${spins.toLocaleString('ko-KR')}개 · ${formatUpboDateTime(first.approvedAt)}`;
     head.append(title, meta);
     const open = group.records.filter((record) => record.status !== 'done').map((record) => record.id);
@@ -493,12 +522,12 @@ function renderUpboRecordGroups(page, state, records, view) {
   }
   let groups;
   if (summary) {
-    groups = summary.fans.map((fan) => ({ title: upboDonorLabel(fan), ...fan, rows: fan.items }));
+    groups = summary.fans.map((fan) => ({ title: upboDonorLabel(fan), entry: fan, ...fan, rows: fan.items }));
   } else {
     const map = new Map();
     records.forEach((record) => {
       const key = record.fanId || `nick:${record.nickname}`;
-      const group = map.get(key) || { title: upboDonorLabel(record), todo: 0, doing: 0, done: 0, todoQty: 0, doingQty: 0, doneQty: 0, rowsMap: new Map() };
+      const group = map.get(key) || { title: upboDonorLabel(record), entry: { nickname: record.nickname, fanId: record.fanId }, todo: 0, doing: 0, done: 0, todoQty: 0, doingQty: 0, doneQty: 0, rowsMap: new Map() };
       group[record.status] += 1; group[`${record.status}Qty`] += record.quantity;
       const row = group.rowsMap.get(record.itemName) || { name: record.itemName, todo: 0, doing: 0, done: 0, todoQty: 0, doingQty: 0, doneQty: 0 };
       row[record.status] += 1; row[`${record.status}Qty`] += record.quantity; group.rowsMap.set(record.itemName, row);
@@ -530,7 +559,7 @@ function renderUpboRecordGroups(page, state, records, view) {
   groups.forEach((group) => {
     const card = document.createElement('details'); card.className = 'upbo-group-card upbo-fan-card';
     const head = document.createElement('summary');
-    const name = document.createElement('strong'); name.textContent = group.title;
+    const name = document.createElement('strong'); name.append(upboDonorNode(group.entry || group));
     head.append(name, upboQtyChips(group)); card.append(head);
     if (group.rows.length) {
       const list = document.createElement('div'); list.className = 'upbo-fan-items';
@@ -577,7 +606,7 @@ function renderUpboItemGroups(page, state) {
     (item.fans || []).forEach((fan) => {
       allIds.push(...(fan.recordIds || []));
       const line = document.createElement('div'); line.className = 'upbo-fan-item';
-      const label = document.createElement('span'); label.className = 'upbo-item-title'; label.textContent = upboDonorLabel(fan);
+      const label = document.createElement('span'); label.className = 'upbo-item-title'; label.append(upboDonorNode(fan));
       const right = document.createElement('span'); right.className = 'upbo-qty-chips';
       right.append(upboQtyChips(fan));
       const done = upboButton('완료', 'upbo-small-button upbo-done-button', () => setUpboRecordStatus(page, fan.recordIds || [], 'done'));
