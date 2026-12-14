@@ -2919,9 +2919,9 @@ html.tg-care-fs-lock :has(.tg-care.is-pseudo-fs){transform:none!important;filter
 /* PC 탭 바(2026-12-15): 탭이 늘어도 칸이 좁아지지 않게 한 번에 최대 8칸만 보이고 나머지는 옆으로 넘긴다.
    넘칠 때 양 끝 화살표(‹ ›)는 fanpage-mobile-actions.css 공용 규칙이 붙인다. 글자는 14px. 모바일(≤900px)은 기존 한 줄 스크롤 그대로. */
 @media(min-width:901px){
-  #fanPageView .fanpage-tab-nav{--tab-visible:min(var(--tab-count,8),8);display:flex;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;scroll-snap-type:x proximity}
+  #fanPageView .fanpage-tab-nav{--tab-visible:min(var(--tab-count,8),8);display:flex;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
   #fanPageView .fanpage-tab-nav::-webkit-scrollbar{display:none}
-  #fanPageView .fanpage-tab-nav .fanpage-tab-button{flex:0 0 calc((100% - (var(--tab-visible) - 1) * 6px) / var(--tab-visible));white-space:nowrap;font-size:14px;scroll-snap-align:start}
+  #fanPageView .fanpage-tab-nav .fanpage-tab-button{flex:0 0 calc((100% - (var(--tab-visible) - 1) * 6px) / var(--tab-visible));white-space:nowrap;font-size:14px}
 }
 
 /* 제작 도구 안내(2026-12-15): 푸터 아래 한 줄 */
