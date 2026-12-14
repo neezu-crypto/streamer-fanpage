@@ -1,0 +1,12 @@
+/* 닉네임 핀볼(관리자 전용 시험 탭, 2026-12-14) */
+#pinballSection .pinball-head h3{margin:0}
+#pinballSection .pinball-sub{margin:4px 0 0;font-size:12px;opacity:.75}
+#pinballSection .pinball-controls{display:grid;gap:8px;margin-top:12px}
+#pinballSection .pinball-input{width:100%;box-sizing:border-box;resize:vertical;min-height:64px;padding:8px 10px;border-radius:12px;border:1px solid var(--line,#ddd);font:inherit}
+#pinballSection .pinball-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#pinballSection .pinball-count{font-weight:800;margin-left:4px}
+#pinballSection .pinball-speed{display:inline-flex;gap:4px}
+#pinballSection .pinball-speed-btn[aria-pressed=true]{outline:2px solid currentColor;outline-offset:-2px;font-weight:900}
+#pinballSection .pinball-stage{position:relative;margin-top:12px;width:100%;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:#1d1830}
+#pinballSection .pinball-stage:fullscreen{aspect-ratio:auto;border-radius:0}
+#pinballSection .pinball-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}

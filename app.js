@@ -8,6 +8,7 @@ import { createTutorialVideoButton, closeTutorialVideo } from './fanpage-tutoria
 import { setupBugReport } from './bug-report.js?v=20261121-bug1';
 import { renderIntroDeckSection } from './intro-deck-view.js?v=20261124-editor1';
 import { renderQnaSection } from './qna-view.js?v=20261214-survey1';
+import { renderPinballSection } from './pinball.js?v=20261214-pinball2';
 import { renderBestStreamerCard } from './best-streamer-check.mjs?v=20261129-best14';
 import { drainRollingPaperStickerMoveQueue } from './rolling-paper-sticker-moves.mjs?v=20261030-sticker-drag-queue';
 import { weeklyTemplate, isWeeklyTemplateId, isPremiumWeeklyTemplate, WEEKLY_TEMPLATES, WEEKLY_WIDTH, WEEKLY_HEIGHT } from './weekly-schedule-templates.mjs?v=20261112-lb1';
@@ -3472,6 +3473,8 @@ function renderFanPage(page, options = {}) {
       if (index >= 0) tabDefinitions.splice(index, 1);
     }
   }
+  //  닉네임 핀볼(2026-12-14): 관리자 시험용. 숲 답변·정식 공개 전까지 관리자에게만 보인다.
+  if (isAdminUser === true) tabDefinitions.push({ key: 'pinball', label: '핀볼', eyebrow: 'NICKNAME PINBALL', title: '닉네임 핀볼', description: '닉네임 공이 함께 출발해 장애물을 지나 골인 순서로 순위가 정해져요.' });
   const tabDefinition = (key) => tabDefinitions.find((tab) => tab.key === key);
   const tabNav = document.createElement('div');
   tabNav.className = 'fanpage-tab-nav';
@@ -3540,7 +3543,7 @@ function renderFanPage(page, options = {}) {
     // 다마고치 탭은 편집할 항목이 없어 편집 모드 버튼을 숨긴다.
     const tutorialVideo = fanpageTabTutorialVideo(page, tab.key, tab.title);
     if (tutorialVideo) heading.append(createTutorialVideoButton(tutorialVideo));
-    const editModeToggle = tab.key === 'tamagotchi' ? null : createFanpageEditModeToggle(page);
+    const editModeToggle = (tab.key === 'tamagotchi' || tab.key === 'pinball') ? null : createFanpageEditModeToggle(page);
     if (editModeToggle) heading.append(editModeToggle);
     const grid = document.createElement('div');
     grid.className = 'fanpage-tab-panel-grid';
@@ -3627,6 +3630,7 @@ function renderFanPage(page, options = {}) {
     ['memories', createFanPageTabPanel(tabDefinition('memories'), [memoriesSection])],
     ['comment-up', createFanPageTabPanel(tabDefinition('comment-up'), [renderCommentUpSection(page)])],
     ['tamagotchi', createFanPageTabPanel(tabDefinition('tamagotchi'), [tamagotchiSection])],
+    ['pinball', isAdminUser === true ? createFanPageTabPanel(tabDefinition('pinball'), [renderPinballSection()]) : null],
   ]);
   for (const [key, panel] of [...tabPanels]) if (!panel) tabPanels.delete(key);
   //  탭 줄이 화면 위에 붙어 있으면(아래로 읽던 중) 탭을 바꿀 때 새 탭의 시작이 탭 줄 바로 아래에 오게 옮긴다.
