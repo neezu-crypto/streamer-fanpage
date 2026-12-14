@@ -1593,13 +1593,13 @@ body.fanpage-layout-three-active
     font-size: 10px !important;
   }
   body.fanpage-layout-three-active #fanPageView.fanpage-layout-3 .fan-quick-label {
-    font-size: 11px !important;
+    font-size: 12px !important;
     line-height: 1.2 !important;
   }
 }
 @media (min-width: 1660px) {
   body.fanpage-layout-three-active #fanPageView.fanpage-layout-3 .fan-quick-label {
-    font-size: 12px !important;
+    font-size: 13px !important;
   }
 }
 

@@ -1325,7 +1325,7 @@ body.fanpage-bottom-banner-active #fanPageView{height:auto;min-height:0;flex:0 0
 .fan-quick-link{display:flex;align-items:center;gap:8px;min-width:0;min-height:32px;padding:5px 7px;border:1px solid transparent;border-radius:8px;background:transparent;color:#c7c0cf;text-align:left;transition:background .15s,border-color .15s,color .15s}
 .fan-quick-link:hover,.fan-quick-link.is-active{border-color:#f58cac36;background:#f58cac12;color:var(--text)}
 .fan-quick-number{width:18px;flex:0 0 18px;color:#9f96a8;font-size:9px;font-weight:700;font-variant-numeric:tabular-nums}
-.fan-quick-label{min-width:0;overflow:hidden;font-size:11px;text-overflow:ellipsis;white-space:nowrap}
+.fan-quick-label{min-width:0;overflow:hidden;font-size:12.5px;text-overflow:ellipsis;white-space:nowrap}
 .fan-quick-link.is-active .fan-quick-number{color:var(--pink)}
 .fan-quick-scrubber{position:relative;align-self:stretch;min-height:120px;touch-action:none;cursor:ns-resize;user-select:none;-webkit-user-select:none;outline:none}
 .fan-quick-scroll-rail{position:absolute;top:4px;bottom:4px;left:50%;width:4px;transform:translateX(-50%);border-radius:99px;background:#ffffff17}
@@ -1355,7 +1355,7 @@ body.fanpage-bottom-banner-active #fanPageView{height:auto;min-height:0;flex:0 0
   .fan-quick-links{gap:2px}
   .fan-quick-link{gap:4px;min-height:29px;padding:4px 3px}
   .fan-quick-number{width:15px;flex-basis:15px;font-size:8px}
-  .fan-quick-label{font-size:9px}
+  .fan-quick-label{font-size:11px}
   .fan-quick-scrubber{min-height:180px}
   .fan-quick-scroll-thumb{left:calc(50% - 6px);width:12px;height:32px}
 }
@@ -1378,7 +1378,7 @@ body.fanpage-bottom-banner-active #fanPageView{height:auto;min-height:0;flex:0 0
   .fan-quick-links{gap:2px}
   .fan-quick-link{gap:5px;min-height:30px;padding:4px 5px}
   .fan-quick-number{width:16px;flex-basis:16px;font-size:8px}
-  .fan-quick-label{font-size:10px}
+  .fan-quick-label{font-size:12px}
   .fan-quick-scrubber{min-height:180px}
   .fan-quick-scroll-thumb{left:calc(50% - 6px);width:12px;height:32px}
 }

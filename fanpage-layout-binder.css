@@ -166,6 +166,7 @@ body.fanpage-layout-four-active :is(.site-shell,main){background:transparent}
 #fanPageView.fanpage-layout-4 .fan-quick-number{color:var(--mz-red);font-family:var(--mz-serif);font-weight:700}
 #fanPageView.fanpage-layout-4 .fan-quick-link:is(.active,.is-active,[aria-current=true],[aria-current=location]) .fan-quick-number{color:#ffd1e1}
 #fanPageView.fanpage-layout-4 .fan-quick-label{color:inherit}
+#fanPageView.fanpage-layout-4 .fan-quick-link .fan-quick-label{font-size:13px}
 #fanPageView.fanpage-layout-4 .fan-quick-scroll-rail{border-radius:var(--bd-r);background:var(--mz-hair)}
 #fanPageView.fanpage-layout-4 .fan-quick-scroll-thumb{border-radius:var(--bd-r);background:var(--mz-red)}
 #fanPageView.fanpage-layout-4 :is(.fan-quick-sticker-button,.fan-quick-toggle,.fan-quick-fullscreen){border:1px solid var(--mz-rule);border-radius:var(--bd-r);background:var(--mz-card);color:var(--mz-ink);box-shadow:0 6px 16px rgba(35,27,46,.14)}

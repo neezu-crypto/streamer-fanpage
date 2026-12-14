@@ -7072,11 +7072,8 @@ function createFanPageQuickRemote(view) {
   const nav = document.createElement('nav'); nav.className = 'fan-quick-links'; nav.setAttribute('aria-label', '팬페이지 영역');
   const navButtons = sections.map((section, index) => {
     const button = document.createElement('button'); button.type = 'button'; button.className = 'fan-quick-link';
-    const number = document.createElement('span'); number.className = 'fan-quick-number';
-    number.setAttribute('aria-hidden', 'true');
-    number.textContent = String(index + 1).padStart(2, '0');
     const label = document.createElement('span'); label.className = 'fan-quick-label'; label.textContent = section.label;
-    button.append(number, label);
+    button.append(label);
     button.addEventListener('click', () => {
       const target = document.getElementById(section.id);
       if (view._binder?.reveal(target)) { if (!window.matchMedia('(min-width: 1500px)').matches) setExpanded(false); return; }
