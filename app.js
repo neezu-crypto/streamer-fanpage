@@ -3802,8 +3802,11 @@ function renderFanPage(page, options = {}) {
     tabNav.classList.toggle('can-scroll-right', scrollable && tabNav.scrollLeft < max - 2);
   };
   tabNav.addEventListener('scroll', updateTabNavEdges, { passive: true });
-  if (typeof ResizeObserver === 'function') new ResizeObserver(updateTabNavEdges).observe(tabNav);
+  //  탭 줄 폭뿐 아니라 첫 탭 크기(글꼴·디자인 CSS가 늦게 적용될 때)도 지켜보고, 첫 그리기 뒤에도 한 번 더 잰다(처음 열 때 › 화살표가 안 뜨던 문제).
+  if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(updateTabNavEdges); ro.observe(tabNav); const firstTab = tabNav.querySelector('.fanpage-tab-button'); if (firstTab) ro.observe(firstTab); }
   requestAnimationFrame(updateTabNavEdges);
+  setTimeout(updateTabNavEdges, 400);
+  window.addEventListener('load', updateTabNavEdges, { once: true });
   selectFanPageTab(tabPanels.has(preferredTab) ? preferredTab : 'home');
   const bottomBanner = renderBannerSection(page, 'bottom');
   if (bottomBanner) {
