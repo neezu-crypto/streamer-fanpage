@@ -1,5 +1,8 @@
 //  fanpage-upbo.js — app.js에서 나눈 부분(2026-12-14). app.js가 bindFanpageUpbo()으로 필요한 함수·값을 넘겨준다.
 
+import { getApp } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-app.js';
+import { getDatabase, ref as dbRef, onValue } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-database.js';
+
 let upboStates, uiCan, createStreamerEditVerificationPrompt, callUpbo, showToast, showFanPageModal, createProfileLinkEditor, callUpboSoop, $;
 const app = {};
 export function bindFanpageUpbo(deps) {
@@ -1170,7 +1173,38 @@ function refreshUpboSection(streamerId) {
   if (section) section.replaceWith(renderUpboSection(app.currentPage));
 }
 
-export async function loadUpboBoard(streamerId, pageType = 'initial') {
+//  2026-12-14 실시간 갱신(스트리머·관리자만): 서버가 준 비공개 키 경로의 readyAt(방송 화면 룰렛 연출이 끝나는 시각)을 구독해,
+//  그 시각이 지나면 업보 현황을 조용히 다시 불러온다. 경로엔 시각만 있고 개인정보는 없다. 탭이 숨어 있으면 돌아올 때 불러온다.
+let upboLive = { key: '', sid: '', off: null, timer: 0, pending: false };
+function watchUpboLive(streamerId, liveKey) {
+  if (!/^[0-9a-f]{32}$/.test(String(liveKey || ''))) return;
+  if (upboLive.key === liveKey && upboLive.sid === streamerId) return;
+  stopUpboLive();
+  upboLive.key = liveKey; upboLive.sid = streamerId;
+  let first = true;
+  const fanDb = getDatabase(getApp(), 'https://streamer-fanpage-rtdb.firebaseio.com');
+  upboLive.off = onValue(dbRef(fanDb, `streamerFanPageUpboLive/${liveKey}`), (snap) => {
+    if (first) { first = false; return; }   // 구독 시작 때 받은 예전 값은 무시한다
+    const readyAt = Number(snap.val() && snap.val().readyAt) || 0;
+    if (!readyAt) return;
+    clearTimeout(upboLive.timer);
+    upboLive.timer = setTimeout(() => runUpboLiveRefresh(streamerId), Math.min(10 * 60 * 1000, Math.max(0, readyAt - Date.now()) + 600));
+  }, () => {});
+}
+function stopUpboLive() {
+  if (upboLive.off) { try { upboLive.off(); } catch (_) { /* ignore */ } }
+  clearTimeout(upboLive.timer);
+  upboLive = { key: '', sid: '', off: null, timer: 0, pending: false };
+}
+function runUpboLiveRefresh(streamerId) {
+  if (!app.currentPage || app.currentPage.streamer.id !== streamerId) { stopUpboLive(); return; }
+  if (document.hidden) { upboLive.pending = true; return; }
+  upboLive.pending = false;
+  loadUpboBoard(streamerId, 'initial', { silent: true });
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && upboLive.pending && upboLive.sid) runUpboLiveRefresh(upboLive.sid); });
+
+export async function loadUpboBoard(streamerId, pageType = 'initial', { silent = false } = {}) {
   if (!app.currentPage || app.currentPage.streamer.id !== streamerId) return;
   if (app.currentPage.unverified === true) return; // 미인증 팬페이지는 업보 신청이 닫혀 있다
   const state = upboStateFor(streamerId);
@@ -1179,7 +1213,11 @@ export async function loadUpboBoard(streamerId, pageType = 'initial') {
   if (pageType === 'pending' && (state.loadingMorePending || !state.pendingHasMore)) return;
   const requestId = ++state.boardRequestId;
   state.error = '';
-  if (pageType === 'initial') { state.loadingBoard = true; state.error = ''; }
+  if (pageType === 'initial' && !silent) { state.loadingBoard = true; state.error = ''; }
+  //  조용한 갱신은 저장 중이거나 입력 중(업보 칸에 커서)이면 3초 뒤로 미룬다(입력 내용·커서를 잃지 않게).
+  if (silent && (state.saving || document.activeElement?.closest?.('#upboSection input, #upboSection textarea, #upboSection select'))) {
+    clearTimeout(upboLive.timer); upboLive.timer = setTimeout(() => runUpboLiveRefresh(streamerId), 3000); return;
+  }
   if (pageType === 'records') state.loadingMoreRecords = true;
   if (pageType === 'pending') state.loadingMorePending = true;
   refreshUpboSection(streamerId);
@@ -1191,6 +1229,7 @@ export async function loadUpboBoard(streamerId, pageType = 'initial') {
     })).data;
     if (!app.currentPage || app.currentPage.streamer.id !== streamerId || requestId !== state.boardRequestId) return;
     state.canManage = result.canManage === true;
+    if (state.canManage && result.liveKey) watchUpboLive(streamerId, result.liveKey);
     if (pageType === 'initial') {
       state.items = Array.isArray(result.items) ? result.items : [];
       state.records = Array.isArray(result.records) ? result.records : [];
