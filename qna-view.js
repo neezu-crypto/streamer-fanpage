@@ -455,11 +455,7 @@ export function renderQnaSection(page, deps) {
 
   function head() {
     const wrap = el('div', 'qna-head');
-    const copy = el('div', 'qna-head-copy');
-    copy.append(el('p', 'eyebrow', 'FAN Q&A'), el('h2', '', 'Q&A'));
-    copy.append(el('p', 'qna-lede', manager()
-      ? '질문을 만들어 두면 팬이 답해요. 마음에 드는 답을 골라 공개하면 방송용 슬라이드로 바로 보여 줄 수 있어요.'
-      : `${page.streamer.nickname}님의 질문에 답해 보세요. 고른 답은 이름 없이 방송에서 소개될 수 있어요.`));
+    //  제목·설명은 탭 머리(팬 Q&A)에 있으니 여기서는 버튼만 둔다.
     const tools = el('div', 'qna-head-tools');
     if (manager()) {
       const add = btn('button button-primary', '＋ 질문 만들기', () => { s.editing = 'new'; draw(); section.querySelector('.qna-editor textarea')?.focus(); });
@@ -471,7 +467,7 @@ export function renderQnaSection(page, deps) {
     play.disabled = !presentable();
     if (play.disabled) play.title = manager() ? '답변을 공개하면 슬라이드로 볼 수 있어요' : '아직 공개된 답변이 없어요';
     tools.append(play);
-    wrap.append(copy, tools);
+    wrap.append(tools);
     return wrap;
   }
 

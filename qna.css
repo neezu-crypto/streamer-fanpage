@@ -1,8 +1,8 @@
 /* Q&A 탭(2026-12-14) — 탭 화면 + 방송용 슬라이드. 탭 화면은 디자인 1~5의 글자색을 물려받고, 강조색은 --pink를 쓴다. */
 
 /* ───────── 탭 화면 ───────── */
-.qna-section{--qa:var(--pink,#f58cac);--qa-line:color-mix(in srgb,currentColor 14%,transparent);--qa-soft:color-mix(in srgb,currentColor 5%,transparent);display:grid;gap:18px}
-.qna-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px}
+.qna-section{grid-column:1/-1;--qa:var(--pink,#f58cac);--qa-line:color-mix(in srgb,currentColor 14%,transparent);--qa-soft:color-mix(in srgb,currentColor 5%,transparent);display:grid;gap:18px}
+.qna-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:14px}
 .qna-head-copy{min-width:0;flex:1 1 320px}
 .qna-head-copy .eyebrow{margin-bottom:6px}
 .qna-head-copy h2{margin:0 0 6px}
