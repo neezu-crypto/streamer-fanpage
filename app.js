@@ -3456,7 +3456,7 @@ function renderFanPage(page, options = {}) {
     { key: 'rolling-paper', label: '롤링페이퍼', eyebrow: 'ROLLING PAPER', title: '주제별 롤링페이퍼', description: '기념일과 특별한 순간마다 응원 메시지를 남겨 보세요.' },
     { key: 'qna', label: 'Q&A', eyebrow: 'FAN Q&A', title: '팬 Q&A', description: '스트리머의 질문에 답하고, 고른 답은 방송 슬라이드로 소개돼요.' },
     { key: 'memories', label: '기억의 순간', eyebrow: 'MEMORY MOMENTS', title: '기억의 순간', description: '100일·200일 방송처럼 오래 간직하고 싶은 기념 다시보기를 모아봤어요.' },
-    { key: 'comment-up', label: '댓글 UP 체크', eyebrow: 'COMMENT UP', title: '댓글 UP 체크', description: '등록한 게시글에서 남긴 댓글의 UP과 순위를 확인해요.' },
+    { key: 'comment-up', label: 'UP 체크', eyebrow: 'COMMENT UP', title: 'UP 체크', description: '등록한 게시글에서 남긴 댓글의 UP과 순위를 확인해요.' },
     { key: 'tamagotchi', label: '다마고치', eyebrow: 'STREAMER TAMAGOTCHI', title: '다마고치', description: '통합 상점에서 분양받은 다마고치를 팬과 함께 돌보고 키워요.' },
   ];
   //  PPT(2026-11-23): 스트리머 본인은 항상, 팬은 공개된 PPT가 있을 때만 홈 바로 뒤에 보인다.
@@ -3992,7 +3992,7 @@ function createFanPageQuickRemote(view) {
     ['ogq-section', 'OGQ 이모티콘'], ['cafe-section', '네이버 카페'],
     ['calendar-section', '주간일정표'], ['weekly-schedule-board', '주간일정표'], ['fan-gallery-section', '팬 갤러리'],
     ['video-library-section', '즐겨찾기'],
-    ['comment-up-section', '댓글 UP 체크'], ['affiliate-promo-card', '제휴 상품'],
+    ['comment-up-section', 'UP 체크'], ['affiliate-promo-card', '제휴 상품'],
     ['fan-banner-bottom', '하단 배너'],
   ];
   //  디자인 4(바인더)는 탭 패널이 바인더 무대 안에 있으므로 꺼내서 같은 순서로 훑는다.
