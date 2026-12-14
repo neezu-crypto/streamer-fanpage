@@ -75,7 +75,7 @@ export function renderUpboSection(page) {
     { id: 'records', label: '📋 업보 현황' },
     { id: 'fans', label: '👥 팬별' },
     { id: 'items', label: '🎁 업보별' },
-    ...(canManage ? [{ id: 'roulette', label: '🎡 룰렛 설정 (준비중)' }] : []),
+    ...(canManage ? [{ id: 'roulette', label: '🎡 룰렛 설정' }] : []),
   ];
   if (!tabs.some((tab) => tab.id === state.activeTab)) state.activeTab = 'records';
   // 팬별 업보가 마지막으로 본 뒤 바뀌었으면 '팬별' 버튼을 강조(2026-12-07). 처음 보는 기기는 지금을 기준으로 삼는다
@@ -659,12 +659,12 @@ async function undoUpboStatus(page) {
   for (const [status, ids] of byStatus) await setUpboRecordStatus(page, ids, status, true);
 }
 
-// 후원 룰렛 설정(2026-12-07, 준비 중): 룰렛 칸이 곧 업보 항목이다. 숲 후원 연동 승인 전이라 실제 후원 반영은 꺼져 있다.
+// 후원 룰렛 설정(2026-12-07): 룰렛 칸이 곧 업보 항목이다. 2026-12-14 숲 승인 — 방송을 연결하면 실제 후원이 반영된다.
 function renderUpboRouletteSettings(page, state) {
   const panel = document.createElement('section'); panel.className = 'upbo-subsection upbo-roulette-panel';
   panel.id = 'upbo-panel-roulette'; panel.setAttribute('role', 'tabpanel'); panel.setAttribute('aria-labelledby', 'upbo-tab-roulette');
   const notice = document.createElement('p'); notice.className = 'upbo-roulette-notice';
-  notice.append('🚧 ', Object.assign(document.createElement('b'), { textContent: '준비 중' }), ' · 숲 후원 연동 심사가 끝나면 별풍선 후원으로 룰렛이 자동으로 돌아가고, 당첨된 업보가 업보 현황에 바로 쌓여요. 지금은 미리 설정만 할 수 있어요.');
+  notice.append('🎡 ', Object.assign(document.createElement('b'), { textContent: '후원 룰렛' }), ' · 숲 방송을 연결하면 별풍선 후원으로 룰렛이 자동으로 돌아가고, 당첨된 업보가 업보 현황에 바로 쌓여요.');
   panel.append(notice);
   if (page.isStreamerOwner === true || app.isAdminUser === true) panel.append(renderUpboSoopCard(page, state));
   if (!state.rouletteLoaded) {
@@ -839,7 +839,7 @@ function renderUpboRouletteSettings(page, state) {
   const footer = document.createElement('div'); footer.className = 'upbo-manager-actions';
   const save = upboButton(state.saving ? '저장 중…' : '💾 설정 저장', 'button-primary upbo-small-button', () => saveUpboRouletteConfig(page));
   save.disabled = state.saving;
-  const status = document.createElement('small'); status.textContent = '후원 연동 준비 중이라 지금은 저장만 돼요';
+  const status = document.createElement('small'); status.textContent = '저장한 설정으로 룰렛이 돌아가요';
   footer.append(status, save); panel.append(footer);
   return panel;
 }
@@ -968,17 +968,57 @@ async function upboSoopAction(page, state, action) {
 // 숲 동의는 같은 탭에서 이동한다. 숲은 등록된 Redirect URI(팬페이지 주소 https://neezu-crypto.github.io/streamer-fanpage/)로
 // ?code=&state= 를 붙여 돌려보낸다. 돌아올 스트리머와 1회용 state는 이 탭 sessionStorage에만 잠깐 둔다(토큰 아님).
 const UPBO_SOOP_RETURN_KEY = 'fanpage.upboSoopConsent';
+//  2026-12-14 숲 동의는 팝업 창으로 연다(온이유와 같은 방식). 팝업이 막히면 같은 탭으로 이동한다.
+//  빈 팝업을 클릭 즉시 열어(차단 방지) 같은 출처일 때 팝업의 sessionStorage에 state를 넣고 숲 주소로 보낸다.
+//  팝업은 팬페이지로 돌아와 스스로 연결을 마친 뒤 BroadcastChannel로 결과를 알리고 닫힌다.
+const UPBO_SOOP_POPUP_KEY = 'fanpage.upboSoopPopup';
+const UPBO_SOOP_CHANNEL = 'fanpage-upbo-soop';
+function openUpboSoopPopup() {
+  const width = 520, height = 720;
+  const left = Math.max(0, Math.round((window.screenX || 0) + ((window.outerWidth || width) - width) / 2));
+  const top = Math.max(0, Math.round((window.screenY || 0) + ((window.outerHeight || height) - height) / 2));
+  try { return window.open('about:blank', 'fanpageUpboSoopConsent', `popup=yes,width=${width},height=${height},left=${left},top=${top}`); } catch (_) { return null; }
+}
 async function startUpboSoopConsent(page, state) {
   const soop = state.soop; if (soop.busy) return;
+  const popup = openUpboSoopPopup();
   soop.busy = true; refreshUpboSection(page.streamer.id);
+  const release = () => { soop.busy = false; soop.loaded = false; refreshUpboSection(page.streamer.id); };
   try {
     const res = (await callUpboSoop({ action: 'start', streamerId: page.streamer.id })).data;
-    sessionStorage.setItem(UPBO_SOOP_RETURN_KEY, JSON.stringify({ sid: page.streamer.id, nonce: res.nonce, at: Date.now() }));
+    const pending = JSON.stringify({ sid: page.streamer.id, nonce: res.nonce, at: Date.now() });
+    if (popup && !popup.closed) {
+      try {
+        popup.sessionStorage.setItem(UPBO_SOOP_RETURN_KEY, pending);
+        popup.sessionStorage.setItem(UPBO_SOOP_POPUP_KEY, '1');
+        popup.location.replace(res.authorizeUrl);
+        //  팝업이 결과 없이 닫히면 버튼을 다시 쓸 수 있게 한다.
+        const watch = window.setInterval(() => { if (popup.closed) { window.clearInterval(watch); release(); } }, 800);
+        return;
+      } catch (_) { try { popup.close(); } catch (__) { /* ignore */ } }
+    }
+    sessionStorage.setItem(UPBO_SOOP_RETURN_KEY, pending);
     location.href = res.authorizeUrl;
   } catch (error) {
-    soop.busy = false; refreshUpboSection(page.streamer.id);
+    try { popup?.close(); } catch (_) { /* ignore */ }
+    release();
     showToast(error.message || '숲 연결을 시작하지 못했어요.');
   }
+}
+if (typeof BroadcastChannel === 'function') {
+  new BroadcastChannel(UPBO_SOOP_CHANNEL).addEventListener('message', (event) => {
+    const d = event.data || {};
+    if (!d.type || !d.sid) return;
+    if (d.message) showToast(d.message);
+    const st = upboStates.get(d.sid); if (st && st.soop) { st.soop.loaded = false; st.soop.busy = false; }
+    refreshUpboSection(d.sid);
+  });
+}
+const upboSoopInPopup = (() => { try { return sessionStorage.getItem(UPBO_SOOP_POPUP_KEY) === '1'; } catch (_) { return false; } })();
+function closeUpboSoopPopup(type, sid, message) {
+  try { sessionStorage.removeItem(UPBO_SOOP_POPUP_KEY); } catch (_) { /* ignore */ }
+  try { const ch = new BroadcastChannel(UPBO_SOOP_CHANNEL); ch.postMessage({ type, sid, message }); ch.close(); } catch (_) { /* ignore */ }
+  window.setTimeout(() => window.close(), 300);
 }
 // 숲에서 돌아온 경우: 주소창의 code·state를 바로 지우고, 로그인 확인 뒤 서버에 연결 완료를 요청한다.
 const upboSoopReturn = (() => {
@@ -994,7 +1034,7 @@ const upboSoopReturn = (() => {
     const sidBack = pending && /^[a-z0-9_-]{1,64}$/.test(pending.sid) ? pending.sid : '';
     const q = params.toString();
     history.replaceState(null, '', `${location.pathname}${q ? `?${q}` : ''}${sidBack ? `#/p/${encodeURIComponent(sidBack)}` : location.hash}`);
-    return { error: '숲 연결 동의가 취소됐어요. 필요하면 업보 정리 > 룰렛 설정에서 다시 연동해 주세요.', immediate: true };
+    return { error: '숲 연결 동의가 취소됐어요. 필요하면 업보 정리 > 룰렛 설정에서 다시 연동해 주세요.', immediate: true, sid: sidBack };
   }
   if (!code || !returnedState) return null;
   params.delete('code'); params.delete('state');
@@ -1003,27 +1043,41 @@ const upboSoopReturn = (() => {
   const sid = saved && /^[a-z0-9_-]{1,64}$/.test(saved.sid) ? saved.sid : '';
   const query = params.toString();
   history.replaceState(null, '', `${location.pathname}${query ? `?${query}` : ''}${sid ? `#/p/${encodeURIComponent(sid)}` : location.hash}`);
-  if (!sid || saved.nonce !== returnedState || Date.now() - Number(saved.at) > 10 * 60 * 1000) return { error: '숲 연결 요청이 만료됐거나 다른 창에서 시작됐어요. 업보 정리 > 룰렛 설정에서 다시 연동해 주세요.' };
+  if (!sid || saved.nonce !== returnedState || Date.now() - Number(saved.at) > 10 * 60 * 1000) return { error: '숲 연결 요청이 만료됐거나 다른 창에서 시작됐어요. 업보 정리 > 룰렛 설정에서 다시 연동해 주세요.', sid };
   return { sid, code, nonce: saved.nonce };
 })();
 let upboSoopReturnHandled = false;
 export function finishUpboSoopReturn(user) {
   if (!upboSoopReturn || upboSoopReturnHandled) return;
-  if (upboSoopReturn.immediate) { upboSoopReturnHandled = true; showToast(upboSoopReturn.error); return; }
+  const sidOf = () => upboSoopReturn.sid || '';
+  if (upboSoopReturn.immediate) {
+    upboSoopReturnHandled = true;
+    if (upboSoopInPopup) closeUpboSoopPopup('cancelled', sidOf() || 'unknown', upboSoopReturn.error);
+    else showToast(upboSoopReturn.error);
+    return;
+  }
   if (!user) return;
   upboSoopReturnHandled = true;
-  if (upboSoopReturn.error) { showToast(upboSoopReturn.error); return; }
+  if (upboSoopReturn.error) {
+    if (upboSoopInPopup) closeUpboSoopPopup('failed', sidOf() || 'unknown', upboSoopReturn.error);
+    else showToast(upboSoopReturn.error);
+    return;
+  }
   const { sid, code, nonce } = upboSoopReturn;
   showToast('숲 방송 연결을 마무리하고 있어요…');
-  //  숲 승인 전(스위치 꺼짐)에 돌아온 경우: 코드를 서버에 보내지 않고 저장하지 않았다고 안내한다.
+  let message = '';
   callUpboSoop({ action: 'status', streamerId: sid })
     .then((res) => {
-      if (!res.data || !res.data.sdkEnabled) { showToast('숲 승인 전이라 연결 정보를 저장하지 않았어요. 승인 뒤 다시 연동해 주세요.'); return null; }
+      if (!res.data || !res.data.sdkEnabled) { message = '숲 연동이 아직 열리지 않아 연결 정보를 저장하지 않았어요.'; return null; }
       return callUpboSoop({ action: 'complete', streamerId: sid, code, nonce }).then(() => true);
     })
-    .then((done) => { if (done) showToast('숲 방송을 연결했어요. 업보 정리 > 룰렛 설정에서 확인할 수 있어요.'); })
-    .catch((error) => showToast(error.message || '숲 연결을 완료하지 못했어요. 다시 연동해 주세요.'))
-    .finally(() => { const st = upboStates.get(sid); if (st && st.soop) st.soop.loaded = false; refreshUpboSection(sid); });
+    .then((done) => { if (done) message = '숲 방송을 연결했어요. 업보 정리 > 룰렛 설정에서 확인할 수 있어요.'; })
+    .catch((error) => { message = error.message || '숲 연결을 완료하지 못했어요. 다시 연동해 주세요.'; })
+    .finally(() => {
+      if (upboSoopInPopup) { closeUpboSoopPopup('done', sid, message); return; }
+      if (message) showToast(message);
+      const st = upboStates.get(sid); if (st && st.soop) st.soop.loaded = false; refreshUpboSection(sid);
+    });
 }
 
 async function importUpboRouletteConfig(page) {
@@ -1066,7 +1120,7 @@ async function saveUpboRouletteConfig(page) {
     if (Array.isArray(result.items)) state.items = result.items;
     state.rouletteDraft = upboRouletteDraftFrom(result.config, state.items);
     state.rouletteImportNote = '';
-    showToast('룰렛 설정을 저장했어요. 후원 연동은 준비 중이에요.');
+    showToast('룰렛 설정을 저장했어요.');
   } catch (error) {
     showToast(error.message || '룰렛 설정을 저장하지 못했어요.');
   } finally {
