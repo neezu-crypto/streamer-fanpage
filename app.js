@@ -7,7 +7,7 @@ import { setupFanpageBlanket, teardownFanpageBlanket } from './fanpage-layout-5.
 import { createTutorialVideoButton, closeTutorialVideo } from './fanpage-tutorial-video.mjs?v=20261127-video1';
 import { setupBugReport } from './bug-report.js?v=20261121-bug1';
 import { renderIntroDeckSection } from './intro-deck-view.js?v=20261124-editor1';
-import { renderQnaSection } from './qna-view.js?v=20261214-qna15';
+import { renderQnaSection } from './qna-view.js?v=20261214-survey1';
 import { renderBestStreamerCard } from './best-streamer-check.mjs?v=20261129-best14';
 import { drainRollingPaperStickerMoveQueue } from './rolling-paper-sticker-moves.mjs?v=20261030-sticker-drag-queue';
 import { weeklyTemplate, isWeeklyTemplateId, isPremiumWeeklyTemplate, WEEKLY_TEMPLATES, WEEKLY_WIDTH, WEEKLY_HEIGHT } from './weekly-schedule-templates.mjs?v=20261112-lb1';
@@ -3455,7 +3455,7 @@ function renderFanPage(page, options = {}) {
     { key: 'content', label: '콘텐츠', eyebrow: 'STREAMER CONTENTS', title: '다시보기와 활동 기록', description: '영상, 대회 이력, 참여한 서버, 플레이한 게임을 모아봤어요.' },
     { key: 'video-library', label: '즐겨찾기', eyebrow: 'FAVORITES', title: '즐겨찾기', description: '스트리머가 라이브에서 자주 시청하는 영상을 모았습니다.' },
     { key: 'rolling-paper', label: '롤링페이퍼', eyebrow: 'ROLLING PAPER', title: '주제별 롤링페이퍼', description: '기념일과 특별한 순간마다 응원 메시지를 남겨 보세요.' },
-    { key: 'qna', label: 'Q&A', eyebrow: 'FAN Q&A', title: '팬 Q&A', description: '스트리머의 질문에 답하고, 고른 답은 방송 슬라이드로 소개돼요.' },
+    { key: 'qna', label: '설문조사', eyebrow: 'FAN SURVEY', title: '팬 설문조사', description: '스트리머의 질문에 답하고, 고른 답은 방송 슬라이드로 소개돼요.' },
     { key: 'memories', label: '기억의 순간', eyebrow: 'MEMORY MOMENTS', title: '기억의 순간', description: '100일·200일 방송처럼 오래 간직하고 싶은 기념 다시보기를 모아봤어요.' },
     { key: 'comment-up', label: 'UP 체크', eyebrow: 'COMMENT UP', title: 'UP 체크', description: '등록한 게시글에서 남긴 댓글의 UP과 순위를 확인해요.' },
     { key: 'tamagotchi', label: '다마고치', eyebrow: 'STREAMER TAMAGOTCHI', title: '다마고치', description: '통합 상점에서 분양받은 다마고치를 팬과 함께 돌보고 키워요.' },

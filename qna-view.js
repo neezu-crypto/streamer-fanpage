@@ -120,8 +120,8 @@ function renderSlide(slide, theme, index, total, nickname) {
   const body = el('div', 'qd-body');
   if (slide.kind === 'cover') {
     body.append(
-      el('div', 'qd-kicker', 'FAN Q&A'),
-      el('div', 'qd-cover-title', 'Q&A'),
+      el('div', 'qd-kicker', 'FAN SURVEY'),
+      el('div', 'qd-cover-title', '설문조사'),
       ...(slide.topicTitle ? [el('div', 'qd-cover-topic', slide.topicTitle)] : []),
       el('div', 'qd-cover-sub', `${slide.nickname}에게 팬들이 답했어요`),
     );
@@ -150,11 +150,11 @@ function renderSlide(slide, theme, index, total, nickname) {
     });
     body.append(head, grid);
   } else {
-    body.append(el('div', 'qd-kicker', 'THANK YOU'), el('div', 'qd-close-title', '함께 답해 줘서 고마워요!'), el('div', 'qd-cover-sub', `팬페이지 Q&A 탭에서 다음 질문에도 답해 주세요 · ${slide.nickname}`));
+    body.append(el('div', 'qd-kicker', 'THANK YOU'), el('div', 'qd-close-title', '함께 답해 줘서 고마워요!'), el('div', 'qd-cover-sub', `팬페이지 설문조사 탭에서 다음 질문에도 답해 주세요 · ${slide.nickname}`));
   }
   root.append(body);
   const foot = el('div', 'qd-foot');
-  foot.append(el('span', 'qd-brand', `${nickname} · Q&A`), el('span', 'qd-count', `${index + 1} / ${total}`));
+  foot.append(el('span', 'qd-brand', `${nickname} · 설문조사`), el('span', 'qd-count', `${index + 1} / ${total}`));
   const progress = el('div', 'qd-progress'); const bar = el('span'); bar.style.width = `${((index + 1) / total) * 100}%`; progress.append(bar);
   root.append(foot, progress);
   return root;
@@ -291,7 +291,7 @@ export function openQnaPresentation(nickname, questions, { startQuestionId = '',
   let index = 0;
   if (startQuestionId) { const at = slides.findIndex((s) => s.kind === 'question' && s.q.id === startQuestionId); if (at > 0) index = at; }
   const overlay = el('div', 'qd-present');
-  overlay.setAttribute('role', 'dialog'); overlay.setAttribute('aria-modal', 'true'); overlay.setAttribute('aria-label', 'Q&A 발표'); overlay.tabIndex = -1;
+  overlay.setAttribute('role', 'dialog'); overlay.setAttribute('aria-modal', 'true'); overlay.setAttribute('aria-label', '설문조사 발표'); overlay.tabIndex = -1;
   const viewport = el('div', 'qd-viewport');
   const stage = el('div', 'qd-stage'); stage.style.width = `${STAGE_W}px`; stage.style.height = `${STAGE_H}px`;
   viewport.append(stage);
@@ -417,7 +417,7 @@ export function renderQnaSection(page, deps) {
       if (page.canManage) await loadManage();
       if (!manager() && deps.isLoggedIn()) loadMine();
     } catch (error) {
-      s.error = errorText(error, 'Q&A를 불러오지 못했어요.');
+      s.error = errorText(error, '설문조사를 불러오지 못했어요.');
     } finally { s.loading = false; notify(); }
   }
   async function loadMine() {
@@ -486,7 +486,7 @@ export function renderQnaSection(page, deps) {
     if (!manager() && !groups.length) return null;
     const wrap = el('div', 'qna-topics');
     const tid = currentTopic();
-    const rail = el('div', 'qna-topic-rail'); rail.setAttribute('role', 'tablist'); rail.setAttribute('aria-label', 'Q&A 주제');
+    const rail = el('div', 'qna-topic-rail'); rail.setAttribute('role', 'tablist'); rail.setAttribute('aria-label', '설문조사 주제');
     groups.forEach((g) => {
       const b = btn(`qna-topic ${g.id === tid ? 'is-active' : ''} ${g.id ? '' : 'is-loose'}`, '', () => { s.topic = g.id; s.editing = ''; s.topicEdit = ''; draw(); });
       b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(g.id === tid));
@@ -779,7 +779,7 @@ export function renderQnaSection(page, deps) {
       const list = topicQuestions();
       if (!list.length) {
         const empty = el('div', 'qna-empty');
-        empty.append(el('div', 'qna-empty-mark', 'Q&A'), el('p', '', manager() ? (s.manageTopics.length ? '이 주제의 첫 질문을 만들어 보세요. 팬이 답하면 여기서 골라 방송에 띄울 수 있어요.' : '[＋ 주제]로 "12월 설문조사"처럼 묶음을 만들고 질문을 담아 보세요. 주제 없이 바로 질문을 만들어도 돼요.') : '아직 질문이 없어요. 스트리머가 질문을 올리면 여기서 답할 수 있어요.'));
+        empty.append(el('div', 'qna-empty-mark', '설문'), el('p', '', manager() ? (s.manageTopics.length ? '이 주제의 첫 질문을 만들어 보세요. 팬이 답하면 여기서 골라 방송에 띄울 수 있어요.' : '[＋ 주제]로 "12월 설문조사"처럼 묶음을 만들고 질문을 담아 보세요. 주제 없이 바로 질문을 만들어도 돼요.') : '아직 질문이 없어요. 스트리머가 질문을 올리면 여기서 답할 수 있어요.'));
         if (manager() && s.editing !== 'new') empty.append(btn('button button-primary', '＋ 질문 만들기', () => { s.editing = 'new'; draw(); }));
         nodes.push(empty);
       } else {
