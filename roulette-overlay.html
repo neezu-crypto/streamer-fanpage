@@ -10,7 +10,9 @@
   :root{--pink:#f58cac;--pink-d:#e06a92;--ink:#6b3a50;--cream:#fff7fa;--line:#ffffff;--shadow:0 6px 0 #e9a3b9,0 14px 28px #6b3a5040}
   html,body{margin:0;background:transparent;font-family:'Jua','Gowun Dodum',system-ui,sans-serif;color:var(--ink);overflow:hidden}
   body.preview{background:radial-gradient(circle at 30% 20%,#3a2a48,#1d1b2b)}
-  #stage{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:640px;height:640px;display:grid;place-items:center}
+  #stage{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) scale(var(--fit,1));width:640px;height:640px;display:grid;place-items:center;transition:opacity .4s}
+  /* 2026-12-14 후원이 없을 땐 숨기고(투명), 후원이 오면 나타났다가 끝나면 다시 숨긴다. 미리보기 화면은 항상 보인다. */
+  body:not(.preview):not(.on-air) #stage{opacity:0}
   /* 후원자 말풍선 */
   #donor{position:absolute;top:6px;left:50%;transform:translateX(-50%) scale(0);padding:10px 22px 10px 18px;border-radius:999px;background:#fff;border:4px solid var(--pink);box-shadow:var(--shadow);font-size:26px;white-space:nowrap;max-width:600px;overflow:hidden;text-overflow:ellipsis;z-index:5}
   #donor.show{animation:pop-in .5s cubic-bezier(.34,1.56,.64,1) forwards}
@@ -106,6 +108,9 @@
   <div id="summary"></div>
 </div>
 <script>
+  /* 2026-12-14 OBS 브라우저 소스 크기와 상관없이 640×640 무대를 화면에 맞게 줄이거나 키운다(기본 800×600도 그대로 쓰기). */
+  const fitStage = () => document.documentElement.style.setProperty('--fit', String(Math.min(innerWidth / 640, innerHeight / 640) || 1));
+  fitStage(); addEventListener('resize', fitStage);
 /* 후원 룰렛 방송 화면(2026-12-07 카와이 개편). 결과는 서버(시연은 시연 페이지)가 정하고 이 화면은 연출만 한다.
    연출: 단가에 맞는 후원 → 후원자 말풍선 → (1회) 룰렛 회전 → 멈추면 바로 결과가 튀어나온다.
    여러 회(11연차 등)는 구름에서 카드가 차례로 튀어나온다. 애니메이션은 모두 경과 시간 기준(가변 주사율), 탭 숨김 시 rAF가 멈춘다. */
@@ -262,7 +267,8 @@
   }
   const queue = []; let busy = false;
   async function run() {
-    if (busy || !queue.length) return; busy = true;
+    if (busy || !queue.length) { if (!busy) document.body.classList.remove('on-air'); return; }
+    busy = true; document.body.classList.add('on-air'); await wait(250);
     const { nickname, fanId, label, spins, results, entries } = queue.shift();
     const picks = Array.isArray(entries) && entries.length ? entries
       : Array.isArray(results) && results.length ? results.map((i) => group.entries[i] || group.entries[0]) : [];
@@ -302,6 +308,7 @@
     spinning = false;
     resultEl.className = resultEl.className ? `${resultEl.className} hideout` : ''; cardsEl.textContent = ''; summaryEl.className = ''; donorEl.className = '';
     await wait(500); resultEl.className = '';
+    if (!queue.length) { document.body.classList.remove('on-air'); await wait(400); }
     busy = false; run();
   }
   /* 화면이 작으면(시연 페이지 안·작은 브라우저 소스) 무대 전체가 보이게 줄인다 */
