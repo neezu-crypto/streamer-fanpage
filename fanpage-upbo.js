@@ -663,9 +663,10 @@ async function undoUpboStatus(page) {
 function renderUpboRouletteSettings(page, state) {
   const panel = document.createElement('section'); panel.className = 'upbo-subsection upbo-roulette-panel';
   panel.id = 'upbo-panel-roulette'; panel.setAttribute('role', 'tabpanel'); panel.setAttribute('aria-labelledby', 'upbo-tab-roulette');
-  const notice = document.createElement('p'); notice.className = 'upbo-roulette-notice';
-  notice.append('🎡 ', Object.assign(document.createElement('b'), { textContent: '후원 룰렛' }), ' · 숲 방송을 연결하면 별풍선 후원으로 룰렛이 자동으로 돌아가고, 당첨된 업보가 업보 현황에 바로 쌓여요.');
-  panel.append(notice);
+  //  2026-12-14 정리: 설정을 ① 숲 연결 → ② 방송 화면 → ③ 룰렛 칸 → ④ 후원 개수 순서의 단계 카드로 보여 준다.
+  const intro = document.createElement('p'); intro.className = 'upbo-steps-intro';
+  intro.textContent = '별풍선 후원이 오면 룰렛이 자동으로 돌고, 당첨된 업보가 업보 현황에 쌓여요.';
+  panel.append(intro);
   if (page.isStreamerOwner === true || app.isAdminUser === true) panel.append(renderUpboSoopCard(page, state));
   if (!state.rouletteLoaded) {
     if (!state.rouletteLoading) loadUpboRouletteConfig(page);
@@ -700,7 +701,9 @@ function renderUpboRouletteSettings(page, state) {
       }));
     } catch (_) { /* 저장소를 못 쓰면 기본 예시로 열림 */ }
   });
-  top.append(importButton, preview); panel.append(top);
+  top.append(importButton, preview);
+  const ruleStep = upboStep(3, '룰렛 칸 · 확률', locked ? '위플랩 룰렛과 자동으로 맞춰져요.' : '당첨되면 이 이름으로 업보가 등록돼요.');
+  ruleStep.head.append(top); panel.append(ruleStep.box);
   if (!hasLink && state.rouletteLinkOpen && page.isOwner) {
     const box = document.createElement('div'); box.className = 'upbo-roulette-link';
     const hint = document.createElement('p'); hint.className = 'upbo-import-note';
@@ -735,7 +738,7 @@ function renderUpboRouletteSettings(page, state) {
     const card = document.createElement('div'); card.className = 'upbo-roulette-group';
     const head = document.createElement('div'); head.className = 'upbo-roulette-group-head';
     const heading = document.createElement('strong');
-    heading.textContent = multi ? `1-${groupIndex + 1}. ${group.name}` : '1. 룰렛 칸 (당첨되면 업보로 등록)';
+    heading.textContent = multi ? `🎡 ${group.name}` : '🎡 룰렛 칸';
     const total = group.entries.reduce((sum, entry) => sum + Math.round((Number(entry.percent) || 0) * 100), 0) / 100;
     const sum = document.createElement('span'); sum.className = `upbo-roulette-sum${total === 100 ? '' : ' is-error'}`;
     sum.textContent = total === 100 ? '합계 100% ✓' : `합계 ${total}% — 100%로 맞춰 주세요`;
@@ -807,7 +810,7 @@ function renderUpboRouletteSettings(page, state) {
   // 단가표: 문장으로 읽히게
   const tierCard = document.createElement('div'); tierCard.className = 'upbo-roulette-group';
   const tierHead = document.createElement('div'); tierHead.className = 'upbo-roulette-group-head';
-  const tierTitle = document.createElement('strong'); tierTitle.textContent = '2. 몇 개 후원하면 몇 번 돌릴까요?';
+  const tierTitle = document.createElement('strong'); tierTitle.textContent = '몇 개 후원하면 몇 번 돌릴까요?';
   tierHead.append(tierTitle); tierCard.append(tierHead);
   draft.tiers.forEach((tier, tierIndex) => {
     const row = document.createElement('div'); row.className = 'upbo-roulette-entry';
@@ -835,7 +838,10 @@ function renderUpboRouletteSettings(page, state) {
   const atLeastBox = document.createElement('input'); atLeastBox.type = 'checkbox'; atLeastBox.checked = draft.matchMode === 'atLeast';
   atLeastBox.addEventListener('change', () => { draft.matchMode = atLeastBox.checked ? 'atLeast' : 'exact'; });
   atLeast.append(atLeastBox, document.createTextNode(' 적힌 개수보다 많이 후원해도 돌리기 (예: 100개 → 33개 줄 적용)'));
-  tierCard.append(atLeast); panel.append(tierCard);
+  tierCard.append(atLeast);
+  while (ruleStep.box.nextSibling) ruleStep.body.append(ruleStep.box.nextSibling);
+  const tierStep = upboStep(4, '몇 개 후원하면 몇 번 돌릴까요?', '별풍선 개수마다 룰렛을 돌리는 횟수예요.');
+  tierTitle.remove(); tierStep.body.append(tierCard); panel.append(tierStep.box);
   const footer = document.createElement('div'); footer.className = 'upbo-manager-actions';
   const save = upboButton(state.saving ? '저장 중…' : '💾 설정 저장', 'button-primary upbo-small-button', () => saveUpboRouletteConfig(page));
   save.disabled = state.saving;
@@ -876,8 +882,20 @@ async function loadUpboRouletteConfig(page) {
 
 // 숲 방송 연결 카드(2026-12-07): 연결 상태, 연결/다시 연동하기, 해제. 숲 승인 전(스위치 꺼짐)에는 안내만 보인다.
 // 토큰은 이 화면에 오지 않는다. 연결 완료 요청에는 숲이 돌려준 1회용 code만 쓴다.
+function upboStep(num, titleText, descText) {
+  const box = document.createElement('section'); box.className = 'upbo-step';
+  const head = document.createElement('div'); head.className = 'upbo-step-head';
+  const badge = document.createElement('span'); badge.className = 'upbo-step-num'; badge.textContent = String(num); badge.setAttribute('aria-hidden', 'true');
+  const titles = document.createElement('div'); titles.className = 'upbo-step-titles';
+  const title = document.createElement('h3'); title.textContent = titleText; titles.append(title);
+  if (descText) titles.append(Object.assign(document.createElement('p'), { textContent: descText }));
+  head.append(badge, titles);
+  const body = document.createElement('div'); body.className = 'upbo-step-body';
+  box.append(head, body);
+  return { box, head, body };
+}
 function renderUpboSoopCard(page, state) {
-  const box = document.createElement('div'); box.className = 'upbo-soop-card';
+  const box = document.createElement('div'); box.className = 'upbo-soop-steps';
   const sid = page.streamer.id;
   const soop = state.soop || (state.soop = { loading: false, loaded: false, data: null, busy: false });
   if (!soop.loaded && !soop.loading) {
@@ -887,28 +905,35 @@ function renderUpboSoopCard(page, state) {
       .catch(() => { soop.data = null; })
       .finally(() => { soop.loading = false; soop.loaded = true; refreshUpboSection(sid); });
   }
-  const title = document.createElement('strong'); title.textContent = '📡 숲 방송 연결';
+  const step1 = upboStep(1, '숲 방송 연결');
+  const pill = document.createElement('span'); pill.className = 'upbo-soop-pill'; step1.head.append(pill);
   const text = document.createElement('p'); text.className = 'upbo-soop-text';
   const actions = document.createElement('div'); actions.className = 'upbo-manager-actions';
   const d = soop.data;
+  pill.textContent = '확인 중';
   if (!soop.loaded) text.textContent = '연결 상태를 확인하고 있어요.';
   else if (!d || !d.sdkEnabled) text.textContent = '숲 후원 연동 심사가 끝나면 여기서 방송을 연결할 수 있어요.';
   else if (d.connected) {
     const left = Math.max(0, Math.round((d.expiresAt - Date.now()) / 3600000));
-    text.textContent = `연결됨 · 약 ${left}시간 뒤 연결이 끝나요. 끝나면 '다시 연동하기'를 눌러 주세요.`;
-    box.classList.add('is-connected');
+    pill.textContent = `● 연결됨 · ${left}시간 남음`; pill.classList.add('is-on');
+    text.textContent = '24시간마다 끝나요. 끝나면 여기서 다시 연동해 주세요.';
+    step1.box.classList.add('is-connected');
     if (page.isStreamerOwner === true || app.isAdminUser === true) actions.append(upboButton('연결 해제', 'upbo-small-button upbo-danger-button', () => upboSoopAction(page, state, 'disconnect')));
   } else {
     const reasons = { expired: '연결 시간(24시간)이 끝났어요.', 'refresh-rejected': '숲에서 연결이 해제됐거나 만료됐어요.', revoked: '숲에서 연결이 해제됐어요.', disconnect: '연결을 해제했어요.', 'verification-revoked': '스트리머 인증이 해제돼 연결을 끝냈어요.' };
+    pill.textContent = d.ended ? '연결 끝남' : '연결 안 됨'; pill.classList.add('is-off');
     text.textContent = d.ended ? `${reasons[d.endReason] || '연결이 끝났어요.'} 다시 연동하면 방송 화면 주소는 그대로 쓸 수 있어요.` : '방송을 연결하면 별풍선 후원으로 룰렛이 돌아가요. 연결은 24시간 동안 유지돼요.';
     if (page.isStreamerOwner === true) actions.append(upboButton(d.ended ? '🔄 다시 연동하기' : '숲 방송 연결하기', 'upbo-small-button upbo-primary-button', () => startUpboSoopConsent(page, state)));
     else actions.append(Object.assign(document.createElement('small'), { textContent: '스트리머 본인 계정으로만 연결할 수 있어요.' }));
   }
   //  방송 화면(OBS) 주소: 키 원문은 발급 직후 이 화면 메모리에서만 보여 준다(서버엔 해시만). 새로 받으면 예전 주소는 멈춘다.
-  const overlay = document.createElement('div'); overlay.className = 'upbo-soop-overlay';
+  const step2 = upboStep(2, '방송 화면 (OBS)');
+  const overlay = step2.body; overlay.classList.add('upbo-soop-overlay');
   if (soop.loaded && d && d.sdkEnabled && page.isStreamerOwner === true) {
-    const label = document.createElement('small');
-    label.textContent = d.hasOverlay ? '방송 화면 주소가 있어요. OBS 브라우저 소스에 넣은 주소를 그대로 쓰면 돼요.' : 'OBS 브라우저 소스에 넣을 방송 화면 주소를 받아 주세요.';
+    const pill2 = document.createElement('span'); pill2.className = `upbo-soop-pill ${d.hasOverlay ? 'is-on' : 'is-off'}`;
+    pill2.textContent = d.hasOverlay ? '● 주소 있음' : '주소 없음'; step2.head.append(pill2);
+    const label = document.createElement('p'); label.className = 'upbo-soop-text';
+    label.textContent = d.hasOverlay ? 'OBS 브라우저 소스에 넣은 주소를 그대로 쓰면 돼요. 크기는 기본값 그대로 두세요.' : '주소를 받으면 바로 복사돼요. OBS 브라우저 소스 URL에 붙여 넣어 주세요.';
     overlay.append(label);
     if (soop.overlayUrl) {
       //  2026-12-14 주소 원문은 화면에 그리지 않는다(방송 화면 노출 방지). 받자마자 복사하고, 실패하면 복사 버튼만 둔다.
@@ -944,7 +969,9 @@ function renderUpboSoopCard(page, state) {
     diagBox.append(sum, list);
     overlay.append(diagBox);
   }
-  box.append(title, text, actions, overlay);
+  step1.body.append(text, actions);
+  box.append(step1.box);
+  if (overlay.childElementCount) box.append(step2.box);
   box.querySelectorAll('button').forEach((b) => { if (soop.busy) b.disabled = true; });
   return box;
 }
