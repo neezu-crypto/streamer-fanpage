@@ -667,9 +667,21 @@ function renderUpboRouletteSettings(page, state) {
   const panel = document.createElement('section'); panel.className = 'upbo-subsection upbo-roulette-panel';
   panel.id = 'upbo-panel-roulette'; panel.setAttribute('role', 'tabpanel'); panel.setAttribute('aria-labelledby', 'upbo-tab-roulette');
   //  2026-12-14 정리: 설정을 ① 숲 연결 → ② 방송 화면 → ③ 룰렛 칸 → ④ 후원 개수 순서의 단계 카드로 보여 준다.
-  const intro = document.createElement('p'); intro.className = 'upbo-steps-intro';
-  intro.textContent = '별풍선 후원이 오면 룰렛이 자동으로 돌고, 당첨된 업보가 업보 현황에 쌓여요.';
-  panel.append(intro);
+  //  사용법(2026-12-14 정식 공개): 핵심만 다섯 줄. 아직 연결 전이면 펼쳐서 보여 준다.
+  const guide = document.createElement('details'); guide.className = 'upbo-guide';
+  const soopNow = state.soop && state.soop.data;
+  guide.open = !(soopNow && (soopNow.connected || soopNow.hasOverlay));
+  const guideSum = document.createElement('summary'); guideSum.textContent = '📖 사용법 · 별풍선 후원이 오면 룰렛이 돌고, 당첨 업보가 자동으로 쌓여요';
+  const guideList = document.createElement('ol');
+  [
+    ['칸·확률 정하기', ' — 위플랩 공개 룰렛을 가져오거나 직접 적고 저장해요(③·④).'],
+    ['방송 켜고 숲 연결', ' — ①에서 팝업 동의. 24시간마다 끝나니 방송 때마다 다시 연동해요.'],
+    ['OBS에 넣기', ' — ②에서 주소를 받으면 바로 복사돼요. 브라우저 소스 URL에 붙여 넣고 크기는 그대로 두세요. 후원이 없을 땐 투명해요.'],
+    ['다른 룰렛은 끄기', ' — 위플랩 룰렛과 같이 켜면 결과가 달라져요. 위플랩 알림·TTS는 그대로 써도 돼요.'],
+    ['업보 정리', " — 당첨 업보는 업보 현황 '대기'에 자동으로 쌓여요. 해낸 업보는 완료를 눌러요."],
+  ].forEach(([b, t]) => { const li = document.createElement('li'); li.append(Object.assign(document.createElement('b'), { textContent: b }), t); guideList.append(li); });
+  guide.append(guideSum, guideList);
+  panel.append(guide);
   if (page.isStreamerOwner === true || app.isAdminUser === true) panel.append(renderUpboSoopCard(page, state));
   if (!state.rouletteLoaded) {
     if (!state.rouletteLoading) loadUpboRouletteConfig(page);
