@@ -71,6 +71,25 @@
 .qna-footnote{margin:0;font-size:11px;line-height:1.7;opacity:.55}
 .qna-skeleton{display:grid;gap:10px}
 .qna-skeleton span{height:92px;border-radius:16px;background:linear-gradient(90deg,var(--qa-soft),color-mix(in srgb,currentColor 9%,transparent),var(--qa-soft));background-size:200% 100%;animation:qnaShimmer 1.2s linear infinite}
+.qna-topics{display:grid;gap:10px}
+.qna-topic-rail{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+.qna-topic{flex:none;display:inline-flex;align-items:center;gap:8px;padding:9px 14px;border-radius:999px;border:1px solid var(--qa-line);background:var(--qa-soft);color:inherit;font:inherit;font-size:13px;cursor:pointer;transition:border-color .15s,background .15s;max-width:240px}
+.qna-topic:hover{border-color:color-mix(in srgb,var(--qa) 50%,transparent)}
+.qna-topic.is-active{border-color:var(--qa);background:color-mix(in srgb,var(--qa) 16%,transparent);font-weight:700}
+.qna-topic.is-loose{border-style:dashed}
+.qna-topic-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qna-topic-count{min-width:20px;padding:1px 7px;border-radius:99px;background:color-mix(in srgb,currentColor 10%,transparent);font-size:11px;font-variant-numeric:tabular-nums;text-align:center}
+.qna-topic.is-active .qna-topic-count{background:var(--qa);color:#fff}
+.qna-topic-add{border-style:dashed;color:var(--qa);font-weight:700}
+.qna-topic-add:disabled{opacity:.4;cursor:not-allowed}
+.qna-topic-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:10px 12px;border-radius:12px;background:var(--qa-soft);border:1px solid var(--qa-line)}
+.qna-topic-name{font:16px var(--display,inherit)}
+.qna-topic-tools .button{padding:7px 11px}
+.qna-topic-form{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.qna-topic-form input,.qna-section select{flex:1 1 220px;min-width:0;border:1px solid var(--qa-line);border-radius:12px;padding:9px 12px;background:color-mix(in srgb,currentColor 3%,transparent);color:inherit;font:inherit;font-size:14px;outline:none}
+.qna-section select{flex:0 1 auto;padding:7px 10px;font-size:12px;max-width:180px}
+.qna-topic-form input:focus,.qna-section select:focus{border-color:var(--qa);box-shadow:0 0 0 3px color-mix(in srgb,var(--qa) 20%,transparent)}
+.qd-cover-topic{margin-top:26px;padding:10px 34px;border-radius:999px;background:var(--card);border:1.5px solid var(--card-line);font:48px/1.2 'Jua',sans-serif;color:var(--fg);max-width:1300px}
 @keyframes qnaShimmer{to{background-position:-200% 0}}
 @keyframes qnaPop{from{opacity:0;transform:translateY(-3px)}}
 @media(max-width:560px){.qna-card{padding:15px 14px 14px}.qna-head-tools{width:100%}.qna-head-tools .button{flex:1}.qna-card-tools .qna-spacer{flex-basis:100%;height:0}.qna-manage-item{grid-template-columns:1fr}.qna-manage-actions{justify-content:flex-start}}

@@ -8,7 +8,9 @@
 const QUESTION_MAX = 120;
 const ANSWER_MAX = 300;
 const ANSWER_MAX_LINES = 8;
-const MAX_QUESTIONS = 20;
+const MAX_QUESTIONS = 20; // 주제마다
+const MAX_TOPICS = 20;
+const TOPIC_MAX = 40;
 const THEME_KEY = 'fanpageQnaDeckTheme';
 const THEMES = [
   { id: 'studio', label: '스튜디오', hint: '어두운 무대에 은은한 조명' },
@@ -88,11 +90,11 @@ function chunkAnswers(answers) {
   }
   return slides;
 }
-export function buildDeck(nickname, questions) {
+export function buildDeck(nickname, questions, topicTitle = '') {
   const picked = questions.filter((q) => Array.isArray(q.answers) && q.answers.length);
   const slides = [];
   const totalAnswers = picked.reduce((n, q) => n + q.answers.length, 0);
-  slides.push({ kind: 'cover', nickname, questionCount: picked.length, answerCount: totalAnswers });
+  slides.push({ kind: 'cover', nickname, topicTitle, questionCount: picked.length, answerCount: totalAnswers });
   picked.forEach((q, qi) => {
     slides.push({ kind: 'question', q, number: qi + 1, total: picked.length });
     let serial = 0;
@@ -120,6 +122,7 @@ function renderSlide(slide, theme, index, total, nickname) {
     body.append(
       el('div', 'qd-kicker', 'FAN Q&A'),
       el('div', 'qd-cover-title', 'Q&A'),
+      ...(slide.topicTitle ? [el('div', 'qd-cover-topic', slide.topicTitle)] : []),
       el('div', 'qd-cover-sub', `${slide.nickname}에게 팬들이 답했어요`),
     );
     const stats = el('div', 'qd-cover-stats');
@@ -281,8 +284,8 @@ function createSparkleTrail(host) {
   };
 }
 
-export function openQnaPresentation(nickname, questions, { startQuestionId = '' } = {}) {
-  const slides = buildDeck(nickname, questions);
+export function openQnaPresentation(nickname, questions, { startQuestionId = '', topicTitle = '' } = {}) {
+  const slides = buildDeck(nickname, questions, topicTitle);
   if (slides.length <= 2) return false;
   let theme = savedTheme();
   let index = 0;
@@ -381,7 +384,7 @@ export function openQnaPresentation(nickname, questions, { startQuestionId = '' 
 function stateFor(id) {
   let s = states.get(id);
   if (!s) {
-    s = { loaded: false, loading: false, error: '', questions: [], canManage: false, mine: {}, mineLoaded: false,
+    s = { loaded: false, loading: false, error: '', topics: [], manageTopics: [], topic: null, topicEdit: '', questions: [], canManage: false, mine: {}, mineLoaded: false,
       manage: null, open: new Set(), answers: new Map(), filter: new Map(), editing: '', drafts: new Map(), busy: new Set(), waiters: new Set() };
     states.set(id, s);
   }
@@ -409,6 +412,7 @@ export function renderQnaSection(page, deps) {
       const file = fan && !force ? await deps.loadPublicFile(id, 'qna', 60 * 60 * 1000) : null;
       const view = file && file.qna && Array.isArray(file.qna.questions) ? file.qna : (await deps.call({ action: 'list', streamerId: id })).data.qna;
       s.questions = Array.isArray(view.questions) ? view.questions : [];
+      s.topics = Array.isArray(view.topics) ? view.topics : [];
       s.loaded = true;
       if (page.canManage) await loadManage();
       if (!manager() && deps.isLoggedIn()) loadMine();
@@ -423,6 +427,7 @@ export function renderQnaSection(page, deps) {
   async function loadManage() {
     const result = (await deps.call({ action: 'manage', streamerId: id })).data;
     s.manage = result.questions || [];
+    s.manageTopics = result.topics || [];
   }
   async function loadAnswers(qid) {
     s.busy.add(`a:${qid}`); notify();
@@ -438,9 +443,12 @@ export function renderQnaSection(page, deps) {
     try {
       const result = (await deps.call({ streamerId: id, ...data })).data;
       if (Array.isArray(result.questions)) s.manage = result.questions;
+      if (Array.isArray(result.topics)) s.manageTopics = result.topics;
+      if (result.topicId) s.topic = result.topicId;
       if (result.qid && Array.isArray(result.answers)) s.answers.set(result.qid, result.answers);
       const view = (await deps.call({ action: 'list', streamerId: id })).data.qna;
       s.questions = Array.isArray(view.questions) ? view.questions : s.questions;
+      if (Array.isArray(view.topics)) s.topics = view.topics;
       if (okMessage) deps.toast(okMessage);
       return result;
     } catch (error) { deps.toast(errorText(error, '저장하지 못했어요.')); return null; } finally { s.busy.delete(key); notify(); }
@@ -448,10 +456,80 @@ export function renderQnaSection(page, deps) {
   function notify() { s.waiters.forEach((fn) => { try { fn(); } catch { /* 지워진 칸 */ } }); }
 
   const publicById = () => new Map(s.questions.map((q) => [q.id, q]));
-  const presentable = () => s.questions.some((q) => q.answers && q.answers.length);
-  const present = (startQuestionId) => {
-    if (!openQnaPresentation(page.streamer.nickname, s.questions, { startQuestionId })) deps.toast('공개한 답변이 있어야 슬라이드로 볼 수 있어요.');
+  // 주제(질문 묶음): 스트리머는 빈 주제도 보고, 팬은 질문이 있는 주제만 본다. ''는 '주제 없음'.
+  const allQuestions = () => (manager() ? (s.manage || []) : s.questions);
+  const topicGroups = () => {
+    const qs = allQuestions();
+    const topics = (manager() ? s.manageTopics : s.topics).map((t) => ({ id: t.id, title: t.title, count: qs.filter((q) => (q.topicId || '') === t.id).length }));
+    const loose = qs.filter((q) => !q.topicId).length;
+    const groups = manager() ? topics : topics.filter((t) => t.count);
+    if (loose) groups.push({ id: '', title: '주제 없음', count: loose });
+    return groups;
   };
+  const currentTopic = () => {
+    const groups = topicGroups();
+    if (!groups.length) return '';
+    return groups.some((g) => g.id === s.topic) ? s.topic : groups[0].id;
+  };
+  const topicTitle = (tid) => (topicGroups().find((g) => g.id === tid) || {}).title || '';
+  const topicQuestions = () => { const tid = currentTopic(); return allQuestions().filter((q) => (q.topicId || '') === tid); };
+  const presentQuestions = () => { const tid = currentTopic(); return s.questions.filter((q) => (q.topicId || '') === tid); };
+  const presentable = () => presentQuestions().some((q) => q.answers && q.answers.length);
+  const present = (startQuestionId) => {
+    const tid = currentTopic();
+    if (!openQnaPresentation(page.streamer.nickname, presentQuestions(), { startQuestionId, topicTitle: tid ? topicTitle(tid) : '' })) deps.toast('공개한 답변이 있어야 슬라이드로 볼 수 있어요.');
+  };
+
+  function topicBar() {
+    const groups = topicGroups();
+    if (!manager() && groups.length <= 1 && !(groups[0] && groups[0].id)) return null;
+    if (!manager() && !groups.length) return null;
+    const wrap = el('div', 'qna-topics');
+    const tid = currentTopic();
+    const rail = el('div', 'qna-topic-rail'); rail.setAttribute('role', 'tablist'); rail.setAttribute('aria-label', 'Q&A 주제');
+    groups.forEach((g) => {
+      const b = btn(`qna-topic ${g.id === tid ? 'is-active' : ''} ${g.id ? '' : 'is-loose'}`, '', () => { s.topic = g.id; s.editing = ''; s.topicEdit = ''; draw(); });
+      b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(g.id === tid));
+      b.append(el('span', 'qna-topic-title', g.title), el('span', 'qna-topic-count', String(g.count)));
+      rail.append(b);
+    });
+    if (manager()) {
+      const add = btn('qna-topic qna-topic-add', '＋ 주제', () => { s.topicEdit = 'new'; draw(); section.querySelector('.qna-topic-form input')?.focus(); }, '새 주제 만들기');
+      add.disabled = s.manageTopics.length >= MAX_TOPICS;
+      rail.append(add);
+    }
+    wrap.append(rail);
+    if (manager() && s.topicEdit) wrap.append(topicForm(s.topicEdit === 'new' ? null : s.manageTopics.find((t) => t.id === s.topicEdit)));
+    else if (manager() && tid) {
+      const tools = el('div', 'qna-topic-tools');
+      const ids = s.manageTopics.map((t) => t.id); const at = ids.indexOf(tid);
+      const move = (dir) => { const next = ids.slice(); [next[at], next[at + dir]] = [next[at + dir], next[at]]; mutate('treorder', { action: 'reorderTopics', topicIds: next }); };
+      const left = btn('button qna-icon', '←', () => move(-1), '주제를 앞으로'); left.disabled = at <= 0;
+      const right = btn('button qna-icon', '→', () => move(1), '주제를 뒤로'); right.disabled = at < 0 || at >= ids.length - 1;
+      const count = topicQuestions().length;
+      tools.append(el('span', 'qna-topic-name', topicTitle(tid)), el('span', 'qna-spacer'), left, right,
+        btn('button', '이름 바꾸기', () => { s.topicEdit = tid; draw(); section.querySelector('.qna-topic-form input')?.focus(); }),
+        btn('button qna-danger', '주제 삭제', () => confirmInline(tools, count ? `이 주제와 질문 ${count}개, 답변을 모두 지울까요? 되돌릴 수 없어요.` : '이 주제를 지울까요?', async () => { const r = await mutate(`td:${tid}`, { action: 'deleteTopic', topicId: tid }, '주제를 지웠어요.'); if (r) { s.topic = null; draw(); } })));
+      wrap.append(tools);
+    }
+    return wrap;
+  }
+  function topicForm(topic) {
+    const form = el('form', 'qna-topic-form');
+    const input = el('input'); input.type = 'text'; input.maxLength = TOPIC_MAX; input.placeholder = '예: 12월 설문조사'; input.value = topic ? topic.title : '';
+    input.setAttribute('aria-label', '주제 이름');
+    const save = el('button', 'button button-primary', topic ? '저장' : '주제 만들기'); save.type = 'submit';
+    form.append(input, btn('button', '취소', () => { s.topicEdit = ''; draw(); }), save);
+    input.addEventListener('keydown', (e) => { if (e.key === 'Escape') { s.topicEdit = ''; draw(); } });
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const title = input.value.trim();
+      if (!title) { input.focus(); return; }
+      const r = await mutate('tsave', { action: 'saveTopic', topic: { id: topic ? topic.id : undefined, title } }, topic ? '주제 이름을 바꿨어요.' : '주제를 만들었어요.');
+      if (r) { s.topicEdit = ''; draw(); }
+    });
+    return form;
+  }
 
   function head() {
     const wrap = el('div', 'qna-head');
@@ -459,13 +537,14 @@ export function renderQnaSection(page, deps) {
     const tools = el('div', 'qna-head-tools');
     if (manager()) {
       const add = btn('button button-primary', '＋ 질문 만들기', () => { s.editing = 'new'; draw(); section.querySelector('.qna-editor textarea')?.focus(); });
-      add.disabled = (s.manage || []).length >= MAX_QUESTIONS;
-      if (add.disabled) add.title = `질문은 ${MAX_QUESTIONS}개까지 만들 수 있어요`;
+      add.disabled = topicQuestions().length >= MAX_QUESTIONS;
+      if (add.disabled) add.title = `질문은 주제마다 ${MAX_QUESTIONS}개까지 만들 수 있어요`;
       tools.append(add);
     }
-    const play = btn('button qna-present-button', '▶ 슬라이드로 보기', () => present(''), '고른 답변을 방송용 슬라이드로 보기');
+    if (!manager()) return null; //  슬라이드는 스트리머(관리 화면)만 연다.
+    const play = btn('button qna-present-button', '▶ 이 주제 슬라이드', () => present(''), '고른 답변을 방송용 슬라이드로 보기');
     play.disabled = !presentable();
-    if (play.disabled) play.title = manager() ? '답변을 공개하면 슬라이드로 볼 수 있어요' : '아직 공개된 답변이 없어요';
+    if (play.disabled) play.title = '답변을 공개하면 슬라이드로 볼 수 있어요';
     tools.append(play);
     wrap.append(tools);
     return wrap;
@@ -487,7 +566,11 @@ export function renderQnaSection(page, deps) {
     dueLabel.append(el('span', '', '마감 (선택)'), due);
     const cancel = btn('button', '취소', () => { s.editing = ''; draw(); });
     const save = el('button', 'button button-primary', isNew ? '질문 올리기' : '저장'); save.type = 'submit';
-    row.append(dueLabel, el('span', 'qna-spacer'), counter, cancel, save);
+    const topicSel = el('select', 'qna-topic-select'); topicSel.setAttribute('aria-label', '주제');
+    [...s.manageTopics.map((t) => [t.id, t.title]), ['', '주제 없음']].forEach(([v, label]) => { const o = el('option', '', label); o.value = v; topicSel.append(o); });
+    topicSel.value = question ? (question.topicId || '') : currentTopic();
+    const topicLabel = el('label', 'qna-due'); topicLabel.append(el('span', '', '주제'), topicSel);
+    row.append(topicLabel, dueLabel, el('span', 'qna-spacer'), counter, cancel, save);
     form.append(label, area, row);
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
@@ -495,7 +578,7 @@ export function renderQnaSection(page, deps) {
       if (count(text) < 2) { deps.toast('질문은 2자 이상 적어 주세요.'); area.focus(); return; }
       const closesAt = due.value ? new Date(due.value).getTime() : 0;
       if (closesAt && closesAt <= Date.now()) { deps.toast('마감은 지금 이후로 정해 주세요.'); return; }
-      const result = await mutate('save', { action: 'saveQuestion', question: { id: question ? question.id : undefined, text, closesAt, status: question ? question.storedStatus || question.status : 'open' } }, isNew ? '질문을 올렸어요.' : '질문을 고쳤어요.');
+      const result = await mutate('save', { action: 'saveQuestion', question: { id: question ? question.id : undefined, text, topicId: topicSel.value, closesAt, status: question ? question.storedStatus || question.status : 'open' } }, isNew ? '질문을 올렸어요.' : '질문을 고쳤어요.');
       if (result) { if (isNew) s.drafts.delete('new-q'); s.editing = ''; draw(); }
     });
     area.addEventListener('keydown', (e) => { if (e.key === 'Escape') { s.editing = ''; draw(); } });
@@ -659,7 +742,7 @@ export function renderQnaSection(page, deps) {
       const closed = question.status === 'closed';
       tools.append(up, down,
         btn('button', '고치기', () => { s.editing = question.id; draw(); }),
-        btn('button', closed ? '다시 받기' : '마감하기', () => mutate(`cl:${question.id}`, { action: 'saveQuestion', question: { id: question.id, text: question.text, closesAt: closed ? 0 : question.closesAt && question.closesAt > Date.now() ? question.closesAt : 0, status: closed ? 'open' : 'closed' } }, closed ? '다시 답변을 받아요.' : '마감했어요.')),
+        btn('button', closed ? '다시 받기' : '마감하기', () => mutate(`cl:${question.id}`, { action: 'saveQuestion', question: { id: question.id, text: question.text, topicId: question.topicId || '', closesAt: closed ? 0 : question.closesAt && question.closesAt > Date.now() ? question.closesAt : 0, status: closed ? 'open' : 'closed' } }, closed ? '다시 답변을 받아요.' : '마감했어요.')),
       );
       const del = btn('button qna-danger', '삭제', () => confirmInline(tools, '질문과 답변을 모두 지울까요? 되돌릴 수 없어요.', () => mutate(`dq:${question.id}`, { action: 'deleteQuestion', questionId: question.id }, '질문을 지웠어요.')));
       tools.append(del);
@@ -673,15 +756,17 @@ export function renderQnaSection(page, deps) {
     return card;
   }
   function reorder(index, dir) {
+    const inTopic = topicQuestions().map((q) => q.id);
+    const j = index + dir; if (j < 0 || j >= inTopic.length) return;
     const ids = (s.manage || []).map((q) => q.id);
-    const j = index + dir; if (j < 0 || j >= ids.length) return;
-    [ids[index], ids[j]] = [ids[j], ids[index]];
+    const a = ids.indexOf(inTopic[index]); const b = ids.indexOf(inTopic[j]);
+    [ids[a], ids[b]] = [ids[b], ids[a]];
     mutate('reorder', { action: 'reorderQuestions', questionIds: ids });
   }
 
   function draw() {
     section.dataset.drawn = '1';
-    const nodes = [head()];
+    const nodes = [head()].filter(Boolean);
     if (s.error) {
       const err = el('div', 'qna-empty'); err.append(el('p', '', s.error), btn('button', '다시 불러오기', () => loadPublic(true)));
       nodes.push(err);
@@ -689,11 +774,12 @@ export function renderQnaSection(page, deps) {
       const sk = el('div', 'qna-skeleton'); sk.setAttribute('aria-busy', 'true'); sk.append(el('span'), el('span'), el('span'));
       nodes.push(sk);
     } else {
+      const bar = topicBar(); if (bar) nodes.push(bar);
       if (manager() && s.editing === 'new') nodes.push(questionEditor(null));
-      const list = manager() ? (s.manage || []) : s.questions;
+      const list = topicQuestions();
       if (!list.length) {
         const empty = el('div', 'qna-empty');
-        empty.append(el('div', 'qna-empty-mark', 'Q&A'), el('p', '', manager() ? '첫 질문을 만들어 보세요. 팬이 답하면 여기서 골라 방송에 띄울 수 있어요.' : '아직 질문이 없어요. 스트리머가 질문을 올리면 여기서 답할 수 있어요.'));
+        empty.append(el('div', 'qna-empty-mark', 'Q&A'), el('p', '', manager() ? (s.manageTopics.length ? '이 주제의 첫 질문을 만들어 보세요. 팬이 답하면 여기서 골라 방송에 띄울 수 있어요.' : '[＋ 주제]로 "12월 설문조사"처럼 묶음을 만들고 질문을 담아 보세요. 주제 없이 바로 질문을 만들어도 돼요.') : '아직 질문이 없어요. 스트리머가 질문을 올리면 여기서 답할 수 있어요.'));
         if (manager() && s.editing !== 'new') empty.append(btn('button button-primary', '＋ 질문 만들기', () => { s.editing = 'new'; draw(); }));
         nodes.push(empty);
       } else {
