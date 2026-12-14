@@ -3730,8 +3730,12 @@ function renderFanPage(page, options = {}) {
     if (tabNav.scrollWidth > tabNav.clientWidth + 1) {
       const activeButton = tabButtons.get(tabKey);
       if (activeButton) {
-        const targetLeft = activeButton.offsetLeft - (tabNav.clientWidth - activeButton.offsetWidth) / 2;
-        tabNav.scrollTo({ left: Math.max(0, targetLeft), behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        //  이미 다 보이는 탭이면 움직이지 않는다(PC 8칸 보기에서 첫 탭이 살짝 밀려 왼쪽 화살표가 뜨던 문제). 맨 앞 근처면 0으로 붙인다.
+        const left = activeButton.offsetLeft, right = left + activeButton.offsetWidth;
+        const fullyVisible = left >= tabNav.scrollLeft + 34 && right <= tabNav.scrollLeft + tabNav.clientWidth - 34;
+        let targetLeft = activeButton.offsetLeft - (tabNav.clientWidth - activeButton.offsetWidth) / 2;
+        if (targetLeft < 40) targetLeft = 0;
+        if (!fullyVisible || tabNav.scrollLeft < 40) tabNav.scrollTo({ left: Math.max(0, targetLeft), behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
       }
     }
     if (moveFocus) tabButtons.get(tabKey)?.focus({ preventScroll: true });
