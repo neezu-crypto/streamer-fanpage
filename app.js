@@ -7,6 +7,7 @@ import { setupFanpageBlanket, teardownFanpageBlanket } from './fanpage-layout-5.
 import { createTutorialVideoButton, closeTutorialVideo } from './fanpage-tutorial-video.mjs?v=20261127-video1';
 import { setupBugReport } from './bug-report.js?v=20261121-bug1';
 import { renderIntroDeckSection } from './intro-deck-view.js?v=20261124-editor1';
+import { renderQnaSection } from './qna-view.js?v=20261214-qna9';
 import { renderBestStreamerCard } from './best-streamer-check.mjs?v=20261129-best14';
 import { drainRollingPaperStickerMoveQueue } from './rolling-paper-sticker-moves.mjs?v=20261030-sticker-drag-queue';
 import { weeklyTemplate, isWeeklyTemplateId, isPremiumWeeklyTemplate, WEEKLY_TEMPLATES, WEEKLY_WIDTH, WEEKLY_HEIGHT } from './weekly-schedule-templates.mjs?v=20261112-lb1';
@@ -172,6 +173,7 @@ const callTamagotchiCare = authenticatedCallable('streamerFanPageTamagotchiCare'
 const callTamagotchiOverlay = authenticatedCallable('streamerFanPageTamagotchiOverlay');
 let currentTamagotchiCare = null;
 const callRollingPaper = authenticatedCallable('streamerFanPageRollingPaper');
+const callQna = authenticatedCallable('streamerFanPageQna');
 const callVodPage = authenticatedCallable('streamerFanPageVodPage');
 const callVodComments = authenticatedCallable('streamerFanPageVodComments');
 const callVodCommentAdd = authenticatedCallable('streamerFanPageVodCommentAdd');
@@ -6267,6 +6269,7 @@ function renderFanPage(page, options = {}) {
     { key: 'content', label: '콘텐츠', eyebrow: 'STREAMER CONTENTS', title: '다시보기와 활동 기록', description: '영상, 대회 이력, 참여한 서버, 플레이한 게임을 모아봤어요.' },
     { key: 'video-library', label: '즐겨찾기', eyebrow: 'FAVORITES', title: '즐겨찾기', description: '스트리머가 라이브에서 자주 시청하는 영상을 모았습니다.' },
     { key: 'rolling-paper', label: '롤링페이퍼', eyebrow: 'ROLLING PAPER', title: '주제별 롤링페이퍼', description: '기념일과 특별한 순간마다 응원 메시지를 남겨 보세요.' },
+    { key: 'qna', label: 'Q&A', eyebrow: 'FAN Q&A', title: '팬 Q&A', description: '스트리머의 질문에 답하고, 고른 답은 방송 슬라이드로 소개돼요.' },
     { key: 'memories', label: '기억의 순간', eyebrow: 'MEMORY MOMENTS', title: '기억의 순간', description: '100일·200일 방송처럼 오래 간직하고 싶은 기념 다시보기를 모아봤어요.' },
     { key: 'comment-up', label: '댓글 UP 체크', eyebrow: 'COMMENT UP', title: '댓글 UP 체크', description: '등록한 게시글에서 남긴 댓글의 UP과 순위를 확인해요.' },
     { key: 'tamagotchi', label: '다마고치', eyebrow: 'STREAMER TAMAGOTCHI', title: '다마고치', description: '통합 상점에서 분양받은 다마고치를 팬과 함께 돌보고 키워요.' },
@@ -6278,7 +6281,7 @@ function renderFanPage(page, options = {}) {
   if (usesBinderLayout) tabDefinitions.splice(1, 0, { key: 'schedule', label: '주간일정표', eyebrow: 'WEEKLY SCHEDULE', title: '이번 주 방송', description: '스트리머가 올린 주간 일정표를 크게 보여드려요.' });
   //  미인증 팬페이지(2026-12-02): 스트리머가 채우는 탭·유료 탭은 인증 후에 연다.
   if (page.unverified === true) {
-    for (const key of ['video-library', 'comment-up', 'tamagotchi', 'intro']) {
+    for (const key of ['video-library', 'comment-up', 'tamagotchi', 'intro', 'qna']) {
       const index = tabDefinitions.findIndex((tab) => tab.key === key);
       if (index >= 0) tabDefinitions.splice(index, 1);
     }
@@ -6427,6 +6430,12 @@ function renderFanPage(page, options = {}) {
       : [youtubeSection, songbookSection, playedGamesSection, cafeSection, competitionHistorySection, serverHistorySection])],
     ['video-library', createFanPageTabPanel(tabDefinition('video-library'), [videoLibrarySection])],
     ['rolling-paper', createFanPageTabPanel(tabDefinition('rolling-paper'), [rollingPaperSection])],
+    ['qna', page.unverified === true ? null : createFanPageTabPanel(tabDefinition('qna'), [renderQnaSection(page, {
+      call: (data) => callQna(data),
+      loadPublicFile: loadPublicFanPageFile,
+      toast: showToast,
+      isLoggedIn: () => { const user = auth.currentUser; return !!(user && (!user.isAnonymous || localStorage.getItem(KAKAO_LINKED_UID_KEY) === user.uid || verifiedStreamerUid === user.uid)); },
+    })])],
     ['memories', createFanPageTabPanel(tabDefinition('memories'), [memoriesSection])],
     ['comment-up', createFanPageTabPanel(tabDefinition('comment-up'), [renderCommentUpSection(page)])],
     ['tamagotchi', createFanPageTabPanel(tabDefinition('tamagotchi'), [tamagotchiSection])],
