@@ -3007,7 +3007,7 @@ function renderFanpageBinderPhotocards(page, onOpen) {
     ['memories', null, '기억의 순간', '기념 다시보기'],
     ['activity', '#fanGallerySection', '팬 갤러리', '팬아트 보러 가기'],
     ['content', '.songbook-section', '노래책', '부른 노래 모음'],
-    ['activity', '.upbo-section', '업보·룰렛', '진행 현황과 확률'],
+    ['upbo', '.upbo-section', '업보·룰렛', '진행 현황과 확률'],
   ].forEach(([key, selector, name, desc], index) => {
     const sleeve = document.createElement('div'); sleeve.className = 'fanpage-binder-sleeve';
     sleeve.style.setProperty('--card-index', index);
@@ -3450,6 +3450,7 @@ function renderFanPage(page, options = {}) {
   const tabDefinitions = [
     { key: 'home', label: '홈', eyebrow: 'YOUR HOME', title: '방송과 최신 소식', description: '방송 상태와 일정, 최근 다시보기를 모아 보여드려요.' },
     { key: 'activity', label: '팬 활동', eyebrow: 'FAN ACTIVITY', title: '팬들과 함께하는 공간', description: '팬 참여와 소통, 함께 만든 추억을 둘러보세요.' },
+    { key: 'upbo', label: '후원·업보', eyebrow: 'SUPPORT & UPBO', title: '후원 룰렛과 업보', description: '후원 룰렛 확률과 당첨된 업보의 진행 상황을 모아 봤어요.' },
     { key: 'content', label: '콘텐츠', eyebrow: 'STREAMER CONTENTS', title: '다시보기와 활동 기록', description: '영상, 대회 이력, 참여한 서버, 플레이한 게임을 모아봤어요.' },
     { key: 'video-library', label: '즐겨찾기', eyebrow: 'FAVORITES', title: '즐겨찾기', description: '스트리머가 라이브에서 자주 시청하는 영상을 모았습니다.' },
     { key: 'rolling-paper', label: '롤링페이퍼', eyebrow: 'ROLLING PAPER', title: '주제별 롤링페이퍼', description: '기념일과 특별한 순간마다 응원 메시지를 남겨 보세요.' },
@@ -3601,11 +3602,13 @@ function renderFanPage(page, options = {}) {
       },
       onPublicChange: (isPublic) => { if (currentPage?.streamer.id === page.streamer.id) currentPage.introDeckPublic = isPublic; page.introDeckPublic = isPublic; },
     })])]] : []),
+    //  2026-12-14 업보 정리·룰렛 확률은 '후원·업보' 탭으로 옮겼다(숲 후원 룰렛 연결 후 자주 쓰는 칸).
     ['activity', createFanPageTabPanel(tabDefinition('activity'), usesBinderLayout
-      ? [createFanPageColumnStacks('fanpage-activity-columns', [upboSection, messengerSection], [rouletteSection]), gallerySection]
-      : usesColumnLayout
-      ? [featuredPair, createFanPageColumnStacks('fanpage-activity-columns', [upboSection, messengerSection], [rouletteSection]), gallerySection, fanCharacterCard ? null : ogqSection]
-      : [featuredPair, upboSection, rouletteSection, messengerSection, gallerySection, fanCharacterCard ? null : ogqSection])],
+      ? [messengerSection, gallerySection]
+      : [featuredPair, messengerSection, gallerySection, fanCharacterCard ? null : ogqSection])],
+    ['upbo', createFanPageTabPanel(tabDefinition('upbo'), usesBinderLayout || usesColumnLayout
+      ? [createFanPageColumnStacks('fanpage-activity-columns fanpage-upbo-columns', [upboSection], [rouletteSection])]
+      : [upboSection, rouletteSection])],
     ['content', createFanPageTabPanel(tabDefinition('content'), usesColumnLayout
       ? [
         createFanPageColumnStacks('fanpage-content-columns fanpage-content-overview-columns', [youtubeSection], [songbookSection, cafeSection]),
@@ -3642,8 +3645,8 @@ function renderFanPage(page, options = {}) {
   }
   // 탭 데이터 불러오기(이미 불러온 탭은 각 함수가 다시 부르지 않는다). 바인더는 다음 탭을 미리 불러올 때도 쓴다.
   function loadFanPageTabData(tabKey) {
-    if (tabKey === 'activity') {
-      gallerySection.loadGallery?.();
+    if (tabKey === 'activity') gallerySection.loadGallery?.();
+    if (tabKey === 'upbo') {
       const upboState = upboStateFor(page.streamer.id);
       if (!upboState.boardLoaded || upboState.error) loadUpboBoard(page.streamer.id);
     }
