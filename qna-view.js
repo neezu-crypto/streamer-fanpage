@@ -731,7 +731,7 @@ export function renderQnaSection(page, deps) {
       const tools = el('div', 'qna-card-tools');
       const openKey = `m:${question.id}`;
       const opened = s.open.has(openKey);
-      tools.append(btn(`button ${opened ? 'is-active' : ''}`, opened ? '답변 접기' : `답변 보기${merged.answerCount ? ` (${merged.answerCount})` : ''}`, () => {
+      tools.append(btn(`button ${opened ? 'qna-on' : ''}`, opened ? '답변 접기' : `답변 보기${merged.answerCount ? ` (${merged.answerCount})` : ''}`, () => {
         if (opened) s.open.delete(openKey); else { s.open.add(openKey); if (!s.answers.has(question.id)) loadAnswers(question.id); }
         draw();
       }));

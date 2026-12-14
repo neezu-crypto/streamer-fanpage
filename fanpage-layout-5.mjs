@@ -8,7 +8,6 @@ const ASSET = './assets/design5/';
 const TINTS = ['#ffd3df', '#cfe3ff', '#d4f2e0', '#fff0c2', '#e5d8ff', '#ffe0cc', '#d6f3f5', '#f6d9ef'];
 const CHIN = { pc: 0.235, m: 0.27 };   // 인물 그림 높이 대비 턱 위치 — 이불 윗단이 여기서 멈춘다
 const HEM = 57 / 1024;                  // 이불 그림에서 윗단이 시작하는 높이
-const STRIP = 14;                       // 아래 깔린 이불 끝단이 보이는 두께(px)
 const PEEK = 0.10;                      // 첫 화면에 올라와 있는 이불 높이(화면 대비)
 const BACKLASH = 0.10;                  // 탭을 넘기기 전 더 밀어야 하는 거리(화면 대비)
 const MOBILE = '(max-width: 760px)';
@@ -78,10 +77,10 @@ export function setupFanpageBlanket(view, { tabNav, head = [], panels, initialIn
   }
   function layout() {
     const H = window.innerHeight;
-    const shown = Math.min(Math.max(stage - 1, 0), lim);
     quilts.forEach((quilt, i) => {
       const covered = i < stage, mine = i === stage - 1, below = stage - 1 - i;
-      const top = covered ? coverTop + (shown - Math.min(below, shown)) * STRIP : coverTop + Math.min(stage, lim) * STRIP;
+      //  2026-12-14 이불 윗단 높이는 모든 탭에서 같게(쌓여도 내려가지 않음).
+      const top = coverTop;
       const peek = stage === 0 && i === 0 ? PEEK * H : 0;
       const fullH = H - top;
       let y = covered ? 0 : (peek ? fullH - peek : H);
