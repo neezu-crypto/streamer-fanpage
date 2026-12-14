@@ -911,10 +911,11 @@ function renderUpboSoopCard(page, state) {
     label.textContent = d.hasOverlay ? '방송 화면 주소가 있어요. OBS 브라우저 소스에 넣은 주소를 그대로 쓰면 돼요.' : 'OBS 브라우저 소스에 넣을 방송 화면 주소를 받아 주세요.';
     overlay.append(label);
     if (soop.overlayUrl) {
-      const input = Object.assign(document.createElement('input'), { type: 'text', readOnly: true, value: soop.overlayUrl, className: 'upbo-soop-url' });
-      const copy = upboButton('복사', 'upbo-small-button', async () => { try { await navigator.clipboard.writeText(soop.overlayUrl); showToast('방송 화면 주소를 복사했어요. 다른 사람에게 보여 주지 마세요.'); } catch (_) { input.select(); } });
-      const note = Object.assign(document.createElement('small'), { textContent: '이 주소는 지금만 보여요. 주소가 새면 새로 받으면 예전 주소는 바로 멈춰요.' });
-      overlay.append(input, copy, note);
+      //  2026-12-14 주소 원문은 화면에 그리지 않는다(방송 화면 노출 방지). 받자마자 복사하고, 실패하면 복사 버튼만 둔다.
+      const done = Object.assign(document.createElement('strong'), { className: 'upbo-soop-copied', textContent: soop.overlayCopied ? '✅ 복사 완료 · OBS 브라우저 소스 URL에 붙여 넣어 주세요' : '주소를 받았어요. 아래 버튼으로 복사해 주세요.' });
+      const copy = upboButton(soop.overlayCopied ? '다시 복사' : '주소 복사', 'upbo-small-button', () => copyUpboOverlayUrl(page, state));
+      const note = Object.assign(document.createElement('small'), { textContent: '주소는 이 화면을 닫으면 다시 볼 수 없어요. 주소가 새면 새로 받으면 예전 주소는 바로 멈춰요.' });
+      overlay.append(done, copy, note);
     }
     const row = document.createElement('div'); row.className = 'upbo-manager-actions';
     row.append(upboButton(d.hasOverlay ? '주소 새로 받기' : '방송 화면 주소 받기', 'upbo-small-button', () => issueUpboOverlay(page, state)));
@@ -954,9 +955,17 @@ async function issueUpboOverlay(page, state) {
   try {
     const { key } = (await callUpboSoop({ action: 'issueOverlay', streamerId: page.streamer.id })).data;
     soop.overlayUrl = new URL(`roulette-overlay.html#key=${key}`, location.href.split('#')[0].replace(/[?].*$/, '')).href;
+    soop.overlayCopied = false;
     soop.loaded = false;
   } catch (error) { showToast(error.message || '주소를 받지 못했어요.'); }
-  finally { soop.busy = false; refreshUpboSection(page.streamer.id); }
+  finally { soop.busy = false; }
+  if (soop.overlayUrl) await copyUpboOverlayUrl(page, state); else refreshUpboSection(page.streamer.id);
+}
+async function copyUpboOverlayUrl(page, state) {
+  const soop = state.soop; if (!soop.overlayUrl) return;
+  try { await navigator.clipboard.writeText(soop.overlayUrl); soop.overlayCopied = true; showToast('방송 화면 주소를 복사했어요. 다른 사람에게 보여 주지 마세요.'); }
+  catch (_) { soop.overlayCopied = false; showToast('자동 복사가 막혔어요. 주소 복사 버튼을 눌러 주세요.'); }
+  refreshUpboSection(page.streamer.id);
 }
 async function upboSoopAction(page, state, action) {
   const soop = state.soop; if (soop.busy) return;
