@@ -251,6 +251,10 @@ export function createRace(names, { seed = (Math.random() * 2 ** 32) >>> 0, mapI
           b.y = course.gateY - b.r - 150 * k; if (b.vy > 0) b.vy = -b.vy * 0.2;
         }
       }
+      //  2026-12-15: 출구가 닫혀 있으면 문 바로 위 공을 위로 튕겨 계속 들썩이게 한다(멈춰 쌓이지 않게)
+      if (!b.passed && !course.exitGate.open && b.y > course.gateY - b.r - 6 && Math.abs(b.x - W / 2) < course.hole / 2 + 30) {
+        b.vy = -(Math.max(380, Math.abs(b.vy) * 0.9) + rand() * 160); b.vx += (rand() - 0.5) * 120;
+      }
       // 문이 열렸는데 0.6초 넘게 아무도 못 나가면(구멍 위 아치 막힘) 구멍 근처 공을 흔든다
       if (jamFor > 0.6 && !b.passed && b.y > course.gateY - 70 && Math.abs(b.x - W / 2) < 90) { b.vx += (rand() - 0.5) * 220; b.vy -= rand() * 180; }
       // 출구 문을 지난 공 수(일정표 비교용)
