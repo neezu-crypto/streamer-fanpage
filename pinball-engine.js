@@ -166,7 +166,7 @@ export function createRace(names, { seed = (Math.random() * 2 ** 32) >>> 0, mapI
 
   const CELL = Math.max(8, Math.ceil(r * 2 + 1)); const COLS = Math.ceil(W / CELL) + 1; const ROWS = Math.ceil(course.H / CELL) + 1;
   const head = new Int32Array(COLS * ROWS); let next = new Int32Array(Math.max(16, n));
-  let live = balls.slice(); let stepNo = 0; let jamFor = 0; let lastPassed = 0;
+  let live = balls.slice(); let stepNo = 0; let jamFor = 0; let closedPulse = 0; let lastPassed = 0;
   const race = { map, course, balls, finished: [], time: 0, started: false, passedGate: 0, n };
 
   race.start = () => { race.started = true; course.startGate.open = true; for (const b of balls) b.vx = (rand() - 0.5) * 40; };
@@ -186,6 +186,9 @@ export function createRace(names, { seed = (Math.random() * 2 ** 32) >>> 0, mapI
     if (course.exitGate.open && race.passedGate === lastPassed) jamFor += dt; else jamFor = 0;
     if (jamFor > 0.6 + dt) jamFor = 0; // 한 번 흔들고 다시 센다
     lastPassed = race.passedGate;
+    //  2026-12-15: 출구가 닫혀 있으면 0.45초마다 출구 위 더미 전체를 한꺼번에 강하게 튕긴다(쌓인 무게와 관계없이)
+    let pulse = false;
+    if (!course.exitGate.open) { closedPulse += dt; if (closedPulse >= 0.45) { closedPulse = 0; pulse = true; } } else closedPulse = 0;
     for (const s of course.spinners) s.angle += s.omega * dt;
     const m = live.length;
     const maxV = 1100, maxV2 = maxV * maxV, damp = 0.9995;
@@ -250,6 +253,9 @@ export function createRace(names, { seed = (Math.random() * 2 ** 32) >>> 0, mapI
           const k = inHole ? 0 : Math.min(1, (off - course.hole / 2) / half);
           b.y = course.gateY - b.r - 150 * k; if (b.vy > 0) b.vy = -b.vy * 0.2;
         }
+      }
+      if (pulse && !b.passed && b.y > course.gateY - 220 && Math.abs(b.x - W / 2) < 260) {
+        b.vy = -(650 + rand() * 300 + (b.y - (course.gateY - 220)) * 1.5); b.vx += (rand() - 0.5) * 200;
       }
       //  2026-12-15: 출구가 닫혀 있으면 문 바로 위 공을 위로 튕겨 계속 들썩이게 한다(멈춰 쌓이지 않게)
       if (!b.passed && !course.exitGate.open && b.y > course.gateY - b.r - 6 && Math.abs(b.x - W / 2) < course.hole / 2 + 30) {

@@ -4,7 +4,7 @@
 // 인원·시간 제한 없음, 배속 1×/2×/4×. 닉네임은 이 화면 메모리에서만 쓰고 저장하지 않는다.
 // '!손' 채팅 모집(2026-12-15, 숲 답변 §9 반영): 모집 중 방송 화면에 '!손 입력 시 게임 등록 + 닉네임 방송 표시'를 먼저 안내.
 // 중복 방지용 아이디는 이 화면 메모리(Set)에서만 쓰고 저장·전송하지 않는다. 숲 SDK 연결은 숲 확인 후(지금은 관리자 시험용 가상 채팅).
-import { W, STEP, createRace } from './pinball-engine.js?v=20261215-bounce1';
+import { W, STEP, createRace } from './pinball-engine.js?v=20261215-bounce2';
 
 const COLORS = ['#ff6b8b', '#ffb84d', '#ffe066', '#6fd08c', '#4dc3ff', '#8c7bff', '#ff8fd8', '#5ee0c8', '#ff9966', '#b0e057'];
 const PHYSICS_BUDGET_MS = 9; // 60fps 방어: 한 프레임 물리 계산 상한
