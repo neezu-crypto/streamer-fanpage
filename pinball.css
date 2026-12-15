@@ -10,3 +10,7 @@
 #pinballSection .pinball-stage{position:relative;margin-top:12px;width:100%;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:#1d1830}
 #pinballSection .pinball-stage:fullscreen{aspect-ratio:auto;border-radius:0}
 #pinballSection .pinball-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#pinballSection .pinball-recruit{display:grid;gap:6px;padding:10px 12px;border-radius:14px;background:rgba(255,126,182,.08);border:1px solid rgba(194,71,122,.18)}
+#pinballSection .pinball-recruit-state{font-weight:800;font-size:13px;opacity:.7}
+#pinballSection .pinball-recruit-state.is-on{color:#c2477a;opacity:1}
+#pinballSection .pinball-notice{margin:0;font-size:12px;line-height:1.6;opacity:.8}

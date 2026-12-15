@@ -2,7 +2,8 @@
 // 흐름: 닉네임 수집 → 출발 칸에 공이 모임 → [시작] 단체 출발 → 장애물 → 섞는 통 → 골인 순서대로 순위.
 // 공 개수로 맵 자동 선택, 1배속 기준 첫 골 ≈ 20초·마지막 골 ≈ 60초(pinball-engine.js).
 // 인원·시간 제한 없음, 배속 1×/2×/4×. 닉네임은 이 화면 메모리에서만 쓰고 저장하지 않는다.
-// '!손' 채팅 수집은 숲 답변 후 연결(지금은 직접 입력).
+// '!손' 채팅 모집(2026-12-15, 숲 답변 §9 반영): 모집 중 방송 화면에 '!손 입력 시 게임 등록 + 닉네임 방송 표시'를 먼저 안내.
+// 중복 방지용 아이디는 이 화면 메모리(Set)에서만 쓰고 저장·전송하지 않는다. 숲 SDK 연결은 숲 확인 후(지금은 관리자 시험용 가상 채팅).
 import { W, STEP, createRace } from './pinball-engine.js?v=20261214-pinball2';
 
 const COLORS = ['#ff6b8b', '#ffb84d', '#ffe066', '#6fd08c', '#4dc3ff', '#8c7bff', '#ff8fd8', '#5ee0c8', '#ff9966', '#b0e057'];
@@ -30,6 +31,15 @@ export function renderPinballSection() {
   const row1 = el('div', 'pinball-row'); row1.append(addBtn, sampleBtn, count);
   const row2 = el('div', 'pinball-row'); row2.append(startBtn, speedWrap, resetBtn, fullBtn);
   controls.append(input, row1, row2);
+  // 채팅 '!손' 모집
+  const recruit = el('div', 'pinball-recruit');
+  const recruitBtn = el('button', 'button button-primary', "💬 '!손' 모집 시작"); recruitBtn.type = 'button';
+  const recruitState = el('span', 'pinball-recruit-state', '모집 꺼짐');
+  const fakeBtn = el('button', 'button', "시험: 가상 채팅 '!손' 5명"); fakeBtn.type = 'button';
+  const recruitRow = el('div', 'pinball-row'); recruitRow.append(recruitBtn, recruitState, fakeBtn);
+  const notice = el('p', 'pinball-notice', "모집을 켜면 방송 화면에 \"채팅에 !손을 입력하면 게임에 등록되고, 닉네임이 방송 화면에 표시돼요\" 안내가 먼저 나와요. 같은 시청자는 한 번만 등록돼요. 닉네임과 중복 확인용 아이디는 이 화면에서만 쓰고 서버에 저장하지 않으며, 화면을 닫거나 초기화하면 사라져요.");
+  recruit.append(recruitRow, notice);
+  controls.prepend(recruit);
   const stage = el('div', 'pinball-stage');
   const canvas = el('canvas', 'pinball-canvas');
   stage.append(canvas);
@@ -41,20 +51,35 @@ export function renderPinballSection() {
   let phase = 'collect'; // collect | race | done
   let speed = 1; let acc = 0; let camY = 0;
   let raf = 0; let last = 0; let visible = false;
+  let recruiting = false; const chatIds = new Set(); let joinPops = [];
 
   function rebuild() { race = createRace(names); race.balls.forEach((b, i) => { b.colorIndex = i % COLORS.length; }); }
   function addNames(list) {
     if (phase !== 'collect' || !list.length) return;
     names = names.concat(list); rebuild(); updateUi(); kick();
   }
+  // 채팅 한 줄 처리: 모집 중 + 정확히 '!손'만. 다른 채팅은 읽고 바로 버린다(저장·기록 없음).
+  function onChat(msg) {
+    if (!recruiting || phase !== 'collect' || !msg || String(msg.text || '').trim() !== '!손') return false;
+    const id = String(msg.id || ''); const nick = String(msg.nickname || '').trim().slice(0, 12);
+    if (!id || !nick || chatIds.has(id)) return false;
+    chatIds.add(id); addNames([nick]); joinPops.push({ name: nick, t: 0 }); if (joinPops.length > 6) joinPops.shift();
+    return true;
+  }
+  function setRecruiting(on) { recruiting = !!on && phase === 'collect'; updateUi(); kick(); }
   function updateUi() {
+    recruitBtn.textContent = recruiting ? '모집 마감' : "💬 '!손' 모집 시작";
+    recruitBtn.disabled = phase !== 'collect';
+    recruitState.textContent = recruiting ? `모집 중 · ${chatIds.size}명 참여` : '모집 꺼짐';
+    recruitState.classList.toggle('is-on', recruiting);
+    fakeBtn.disabled = !recruiting;
     count.textContent = `${names.length}명${names.length ? ` · 맵: ${race.map.name}` : ''}`;
     startBtn.disabled = phase !== 'collect' || names.length < 1;
     addBtn.disabled = sampleBtn.disabled = input.disabled = phase !== 'collect';
     speedBtns.forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.speed) === speed)));
   }
-  function start() { if (phase !== 'collect' || !names.length) return; phase = 'race'; acc = 0; race.start(); updateUi(); kick(); }
-  function reset() { names = []; rebuild(); phase = 'collect'; camY = 0; updateUi(); kick(); }
+  function start() { if (phase !== 'collect' || !names.length) return; recruiting = false; phase = 'race'; acc = 0; race.start(); updateUi(); kick(); }
+  function reset() { names = []; chatIds.clear(); joinPops = []; recruiting = false; rebuild(); phase = 'collect'; camY = 0; updateUi(); kick(); }
 
   // ── 그리기 ──
   const ctx = canvas.getContext('2d');
@@ -125,11 +150,14 @@ export function renderPinballSection() {
     const labeled = showAll ? live : phase === 'race' ? leaders : [];
     if (labeled.length) {
       ctx.textAlign = 'center'; ctx.lineWidth = 3 / scale; ctx.strokeStyle = 'rgba(0,0,0,.65)'; ctx.fillStyle = '#fff';
-      for (const b of labeled) {
-        if (b.y < t0 || b.y > t1) continue;
-        ctx.font = `bold ${Math.max(10, Math.min(15, b.r * 1.4)) / Math.max(scale, 0.5)}px sans-serif`;
-        ctx.strokeText(b.name, b.x, b.y - b.r - 3); ctx.fillText(b.name, b.x, b.y - b.r - 3);
-      }
+      const fs = Math.max(10, Math.min(15, live[0]?.r * 1.4 || 12)) / Math.max(scale, 0.5);
+      labeled.forEach((b, i) => {
+        if (b.y < t0 || b.y > t1) return;
+        //  출발 칸에서 붙어 있는 공은 이름이 겹치지 않게 위아래로 엇갈려 적는다
+        const ly = b.y - b.r - 3 - (phase === 'collect' ? (i % 3) * fs * 1.1 : 0);
+        ctx.font = `bold ${fs}px sans-serif`;
+        ctx.strokeText(b.name, b.x, ly); ctx.fillText(b.name, b.x, ly);
+      });
     }
     ctx.restore();
     // 순위표
@@ -149,6 +177,21 @@ export function renderPinballSection() {
       ctx.fillStyle = phase !== 'collect' && i < 3 ? ['#ffd700', '#e0e0e0', '#e6a15a'][i] : '#e8e2ff';
       const label = phase === 'collect' ? names[i] : `${i + 1}. ${fin[i].name}`;
       ctx.fillText(label.length > 16 ? `${label.slice(0, 16)}…` : label, px, yy, pw);
+    }
+    // 모집 안내(방송 화면에 그대로 보임): '!손' 입력 시 등록 + 닉네임 표시를 먼저 알린다
+    if (recruiting) {
+      const bw = Math.min(boardW - 40, 560), bx = (boardW - bw) / 2, by = 18, bh = 92;
+      ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 18); ctx.fill();
+      ctx.textAlign = 'center'; ctx.fillStyle = '#c2477a'; ctx.font = 'bold 30px sans-serif';
+      ctx.fillText('💬 채팅에 !손 입력하고 참여!', boardW / 2, by + 42);
+      ctx.fillStyle = '#5b4a66'; ctx.font = '15px sans-serif';
+      ctx.fillText('입력하면 게임에 등록되고, 닉네임이 방송 화면에 표시돼요', boardW / 2, by + 72, bw - 24);
+      joinPops.forEach((p, i) => {
+        p.t += dtReal; const a = Math.max(0, 1 - p.t / 3); if (!a) return;
+        ctx.globalAlpha = a; ctx.fillStyle = '#ffe066'; ctx.font = 'bold 18px sans-serif';
+        ctx.fillText(`🙋 ${p.name}님 참여!`, boardW / 2, by + bh + 30 + i * 24 - p.t * 8); ctx.globalAlpha = 1;
+      });
+      joinPops = joinPops.filter((p) => p.t < 3);
     }
     if (speed > 1 && phase === 'race') { ctx.fillStyle = '#fff'; ctx.font = 'bold 16px sans-serif'; ctx.fillText(`${speed}×`, 10, ch - 12); }
   }
@@ -179,11 +222,15 @@ export function renderPinballSection() {
   addBtn.addEventListener('click', () => { const list = parseNames(input.value); if (!list.length) return; addNames(list); input.value = ''; });
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) addBtn.click(); });
   sampleBtn.addEventListener('click', () => addNames(Array.from({ length: 30 }, (_, i) => `시청자${String(names.length + i + 1).padStart(2, '0')}`)));
+  recruitBtn.addEventListener('click', () => setRecruiting(!recruiting));
+  const FAKE = ['응원요정', '별빛팬', '구름사탕', '라임소다', '포근이', '새벽달', '말랑콩', '초코칩', '바닐라', '햇살한줌'];
+  let fakeSeq = 0;
+  fakeBtn.addEventListener('click', () => { for (let i = 0; i < 5; i += 1) { const k = fakeSeq++; const nick = k < FAKE.length ? FAKE[k] : `시청자${k + 1}`; setTimeout(() => onChat({ id: `fake_${k}`, nickname: nick, text: '!손' }), i * 450); } });
   startBtn.addEventListener('click', start);
   resetBtn.addEventListener('click', reset);
   speedBtns.forEach((b) => b.addEventListener('click', () => { speed = Number(b.dataset.speed); updateUi(); }));
   fullBtn.addEventListener('click', () => { if (document.fullscreenElement) document.exitFullscreen(); else stage.requestFullscreen?.(); });
   updateUi();
-  section.__pinball = { addNames, start, reset, setSpeed: (s) => { speed = s; updateUi(); }, state: () => ({ phase, map: race.map.id, total: names.length, finished: race.finished.map((b) => b.name), raceTime: race.time }) };
+  section.__pinball = { onChat, setRecruiting, addNames, start, reset, setSpeed: (s) => { speed = s; updateUi(); }, state: () => ({ phase, map: race.map.id, total: names.length, finished: race.finished.map((b) => b.name), raceTime: race.time }) };
   return section;
 }

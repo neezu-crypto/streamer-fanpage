@@ -8,7 +8,7 @@ import { createTutorialVideoButton, closeTutorialVideo } from './fanpage-tutoria
 import { setupBugReport } from './bug-report.js?v=20261121-bug1';
 import { renderIntroDeckSection } from './intro-deck-view.js?v=20261124-editor1';
 import { renderQnaSection } from './qna-view.js?v=20261214-survey1';
-import { renderPinballSection } from './pinball.js?v=20261214-pinball2';
+import { renderPinballSection } from './pinball.js?v=20261215-hand1';
 import { renderBestStreamerCard } from './best-streamer-check.mjs?v=20261129-best14';
 import { drainRollingPaperStickerMoveQueue } from './rolling-paper-sticker-moves.mjs?v=20261030-sticker-drag-queue';
 import { weeklyTemplate, isWeeklyTemplateId, isPremiumWeeklyTemplate, WEEKLY_TEMPLATES, WEEKLY_WIDTH, WEEKLY_HEIGHT } from './weekly-schedule-templates.mjs?v=20261112-lb1';
@@ -3474,7 +3474,7 @@ function renderFanPage(page, options = {}) {
     }
   }
   //  닉네임 핀볼(2026-12-14): 관리자 시험용. 숲 답변·정식 공개 전까지 관리자에게만 보인다.
-  if (isAdminUser === true) tabDefinitions.push({ key: 'pinball', label: '핀볼', eyebrow: 'NICKNAME PINBALL', title: '닉네임 핀볼', description: '닉네임 공이 함께 출발해 장애물을 지나 골인 순서로 순위가 정해져요.' });
+  if (isAdminUser === true) tabDefinitions.push({ key: 'pinball', label: '🧪 준비 중', eyebrow: 'COMING SOON · ADMIN', title: '준비 중인 기능', description: '공개 전 기능을 관리자만 먼저 시험하는 곳이에요. 일반 사용자에게는 보이지 않아요.' }); // 2026-12-15: 핀볼 탭 → '준비 중' 묶음(관리자 전용), 공개 전 기능을 여기서 시험
   const tabDefinition = (key) => tabDefinitions.find((tab) => tab.key === key);
   const tabNav = document.createElement('div');
   tabNav.className = 'fanpage-tab-nav';
