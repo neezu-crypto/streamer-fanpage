@@ -16,7 +16,7 @@ export function renderPinballSection() {
   const section = el('section', 'content-card pinball-card');
   section.id = 'pinballSection';
   const head = el('div', 'pinball-head');
-  head.append(el('h3', '', '🎯 닉네임 핀볼'), el('p', 'pinball-sub', '관리자 시험용 · 공 개수에 맞는 맵이 자동으로 골라지고, 1배속 기준 첫 골 약 20초·마지막 골 약 1분에 끝나요. 닉네임은 저장하지 않아요.'));
+  head.append(el('h3', '', '🎯 핀볼'), el('p', 'pinball-sub', '관리자 시험용 · 공 개수에 맞는 맵이 자동으로 골라지고, 1배속 기준 첫 골 약 20초·마지막 골 약 1분에 끝나요. 닉네임은 저장하지 않아요.'));
 
   const input = el('textarea', 'pinball-input'); input.rows = 3; input.placeholder = '닉네임을 줄바꿈이나 쉼표로 넣어 주세요 (예: 유하띠, 온이유, 응원요정)';
   const addBtn = el('button', 'button button-primary', '공 추가'); addBtn.type = 'button';
