@@ -2979,3 +2979,6 @@ html.tg-care-fs-lock :has(.tg-care.is-pseudo-fs){transform:none!important;filter
   .upbo-board-card-top .upbo-board-select { order: 5; margin-left: 24px; max-width: none; }
   .upbo-board-col { padding: 6px; }
 }
+
+/* 다마고치: 무료 분양 자리 남았을 때 새 친구 데려오기 버튼 (2026-12-18) */
+.tg-care-adopt-more { display: flex; justify-content: center; margin: 12px 0 0; }

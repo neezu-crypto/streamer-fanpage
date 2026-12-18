@@ -12,7 +12,7 @@ import { renderPinballSection } from './pinball.js?v=20261215-bounce2';
 import { renderBestStreamerCard } from './best-streamer-check.mjs?v=20261129-best14';
 import { drainRollingPaperStickerMoveQueue } from './rolling-paper-sticker-moves.mjs?v=20261030-sticker-drag-queue';
 import { weeklyTemplate, isWeeklyTemplateId, isPremiumWeeklyTemplate, WEEKLY_TEMPLATES, WEEKLY_WIDTH, WEEKLY_HEIGHT } from './weekly-schedule-templates.mjs?v=20261112-lb1';
-import { bindFanpageCalendar, parseLocalDateKey, localDateKey, weeklyScheduleGraphicStateFor, renderCalendarSection, renderGallerySection, renderWeeklyScheduleDialog } from './fanpage-calendar.js?v=20261214-split1';
+import { bindFanpageCalendar, parseLocalDateKey, localDateKey, weeklyScheduleGraphicStateFor, renderCalendarSection, renderGallerySection, renderWeeklyScheduleDialog } from './fanpage-calendar.js?v=20261218-free1';
 import { bindFanpageUpbo, finishUpboSoopReturn, renderUpboSection, upboStateFor, loadUpboBoard } from './fanpage-upbo.js?v=20261218-board5';
 import { bindFanpageRollingPaper, renderRollingPaperSection, uploadIntroDeckGalleryImage, rollingPaperStateFor, loadRollingPaperTopics, refreshRollingPaperSection, rollingPaperStickerHiddenKey, cancelRollingPaperStickerMove, rollingPaperStickersAreHidden, rollingPaperHiddenStickerIds, saveRollingPaperHiddenStickerIds, loadRollingPaperStickers } from './fanpage-rolling-paper.js?v=20261214-split1';
 import { bindFanpageVideoPlayer, vodCommentState, renderVodCommentsContents, formatCommentDate, renderVodPlayerDialog, renderYouTubePlayerDialog, openVodPlayer, openYouTubePlayer, NO_BROADCAST_YOUTUBE_CHANNELS } from './fanpage-video-player.js?v=20261214-split1';
@@ -2885,7 +2885,7 @@ function renderTamagotchiSection(page) {
     // ?tgpreview=1: 관리자 전용 미리보기(메모리 DB, 운영 저장 없음)
     const preview = isAdminUser === true && new URLSearchParams(location.search).get('tgpreview') === '1';
     Promise.all([
-      import('./tamagotchi-care-view.js?v=20261207-hosp1'),
+      import('./tamagotchi-care-view.js?v=20261218-free1'),
       preview ? import('./tamagotchi-care-preview.js?v=20261202-starter').then((m) => m.createCarePreview(page)) : null,
     ]).then(([{ mountCareView }, mock]) => {
       if (currentPage?.streamer.id !== page.streamer.id) return;

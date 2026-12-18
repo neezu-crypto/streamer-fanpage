@@ -705,6 +705,12 @@ export function mountCareView(container, {
       window.removeEventListener('resize', onResize);
       root.replaceChildren();
       build();
+      //  2026-12-18 무료화: 스트리머 본인이고 무료 자리(3마리 미만)가 남았으면 분양소로 가는 버튼
+      if (list.data?.starterFree === true && pets.length < 3) {
+        const more = el('p', 'tg-care-adopt-more');
+        const a = el('a', 'button', `🐣 새 친구 데려오기 (무료 · ${pets.length}/3)`); a.href = `${SHOP_BASE}tamagotchi.html`; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        more.append(a); root.append(more);
+      }
       sound = mods.createSound(); renderSoundBtn();
       refs.sound.addEventListener('click', () => { sound.setEnabled(!sound.enabled()); renderSoundBtn(); });
       await choose(pets[0]);

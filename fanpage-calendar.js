@@ -1148,7 +1148,7 @@ export function renderWeeklyScheduleDialog(page) {
   const templateSelect = document.createElement('select'); templateSelect.setAttribute('aria-label', '방송표 디자인');
   Object.values(WEEKLY_TEMPLATES).forEach((template) => {
     const option = document.createElement('option'); option.value = template.id;
-    option.textContent = template.premium ? `${template.label} (유료)` : template.label;
+    option.textContent = template.label; // 2026-12-18 무료화: 고급 템플릿도 무료
     templateSelect.append(option);
   });
   const motionToggle = document.createElement('button'); motionToggle.type = 'button'; motionToggle.className = 'button';
