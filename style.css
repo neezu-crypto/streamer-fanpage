@@ -2992,3 +2992,7 @@ html.tg-care-fs-lock :has(.tg-care.is-pseudo-fs){transform:none!important;filter
 .upbo-board-card-when { flex: none; opacity: .75; font-variant-numeric: tabular-nums; }
 .upbo-board-card-bottom .upbo-board-select { flex: none; order: 0; margin-left: 0; }
 .upbo-board-lane { max-height: 640px; -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); padding-bottom: 24px; }
+/* 보드 카드: 후원자·날짜가 한 줄 전체를 쓰고 상태 고르기는 그 아래 오른쪽(후원자 이름이 가려지던 문제) */
+.upbo-board-card-bottom { flex-wrap: wrap; row-gap: 4px; }
+.upbo-board-card-meta { flex: 1 1 100%; }
+.upbo-board-card-bottom .upbo-board-select { margin-left: auto; }
