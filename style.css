@@ -3018,3 +3018,9 @@ html.tg-care-fs-lock :has(.tg-care.is-pseudo-fs){transform:none!important;filter
 @media (max-width: 900px) {
   .upbo-board { gap: 18px; padding: 10px 12px; }
 }
+/* 업보 보드 열 사이 구분선(여백 가운데, 드래그 영역은 그대로) */
+.upbo-board-col { position: relative; }
+.upbo-board-col + .upbo-board-col::before { content: ""; position: absolute; top: 6px; bottom: 6px; left: calc(var(--upbo-board-gap, 32px) / -2); width: 1px; background: rgba(127, 127, 160, 0.28); pointer-events: none; }
+.upbo-board { --upbo-board-gap: 32px; }
+@media (min-width: 901px) { .upbo-board { --upbo-board-gap: 40px; } }
+@media (max-width: 900px) { .upbo-board { --upbo-board-gap: 18px; } }
