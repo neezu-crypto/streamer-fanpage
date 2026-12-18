@@ -8,7 +8,7 @@ import { createTutorialVideoButton, closeTutorialVideo } from './fanpage-tutoria
 import { setupBugReport } from './bug-report.js?v=20261121-bug1';
 import { renderIntroDeckSection } from './intro-deck-view.js?v=20261124-editor1';
 import { renderQnaSection } from './qna-view.js?v=20261214-survey1';
-import { renderPinballSection } from './pinball.js?v=20261218-full1';
+import { renderPinballSection } from './pinball.js?v=20261218-text1';
 import { renderBestStreamerCard } from './best-streamer-check.mjs?v=20261129-best14';
 import { drainRollingPaperStickerMoveQueue } from './rolling-paper-sticker-moves.mjs?v=20261030-sticker-drag-queue';
 import { weeklyTemplate, isWeeklyTemplateId, isPremiumWeeklyTemplate, WEEKLY_TEMPLATES, WEEKLY_WIDTH, WEEKLY_HEIGHT } from './weekly-schedule-templates.mjs?v=20261112-lb1';
@@ -3633,7 +3633,7 @@ function renderFanPage(page, options = {}) {
     ['memories', createFanPageTabPanel(tabDefinition('memories'), [memoriesSection])],
     ['comment-up', createFanPageTabPanel(tabDefinition('comment-up'), [renderCommentUpSection(page)])],
     ['tamagotchi', createFanPageTabPanel(tabDefinition('tamagotchi'), [tamagotchiSection])],
-    ['pinball', isAdminUser === true ? createFanPageTabPanel(tabDefinition('pinball'), [renderPinballSection()]) : null],
+    ['pinball', isAdminUser === true ? createFanPageTabPanel(tabDefinition('pinball'), [renderPinballSection({ streamerId: page.streamer.id, soopStatus: () => upboStateFor(page.streamer.id)?.soop?.data || null, openUpbo: () => { document.getElementById('fanpageTab-upbo')?.click(); } })]) : null],
   ]);
   for (const [key, panel] of [...tabPanels]) if (!panel) tabPanels.delete(key);
   //  탭 줄이 화면 위에 붙어 있으면(아래로 읽던 중) 탭을 바꿀 때 새 탭의 시작이 탭 줄 바로 아래에 오게 옮긴다.

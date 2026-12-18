@@ -23,3 +23,15 @@
 #pinballSection .pinball-gear:hover,#pinballSection .pinball-gear:focus-visible{opacity:1}
 #pinballSection .pinball-gear[hidden]{display:none}
 @media (max-width:600px){#pinballSection .pinball-stage{height:max(420px,calc(100dvh - 120px))}}
+/* 2026-12-18: 모집 방식·후원 조건·거르기·숲 연동 표시 */
+#pinballSection .pinball-mode-btn[aria-pressed=true]{outline:2px solid #c2477a;outline-offset:-2px;font-weight:900}
+#pinballSection .pinball-donor{font-size:13px;gap:6px}
+#pinballSection .pinball-donor-n{width:76px;padding:4px 6px;border-radius:8px;border:1px solid var(--line,#ddd);font:inherit}
+#pinballSection .pinball-filter summary{cursor:pointer;font-weight:800;font-size:13px}
+#pinballSection .pinball-filter{display:grid;gap:6px}
+#pinballSection .pinball-filter[open]{padding-bottom:4px}
+#pinballSection .pinball-filter>*+*{margin-top:6px}
+#pinballSection .pinball-check{display:inline-flex;gap:4px;align-items:center;font-size:13px}
+#pinballSection .pinball-soop-pill{font-size:12px;font-weight:800;padding:3px 10px;border-radius:99px;background:rgba(0,0,0,.06)}
+#pinballSection .pinball-soop-pill.is-on{background:rgba(111,208,140,.2);color:#2a7a45}
+#pinballSection .pinball-soop-pill.is-off{color:#8a6a7a}

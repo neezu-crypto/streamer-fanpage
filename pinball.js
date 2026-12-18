@@ -12,7 +12,18 @@ const PHYSICS_BUDGET_MS = 9; // 60fps 방어: 한 프레임 물리 계산 상한
 function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
 function parseNames(text) { return String(text || '').split(/[\n,]+/).map((s) => s.trim().slice(0, 12)).filter(Boolean); }
 
-export function renderPinballSection() {
+//  2026-12-18: 자유 텍스트 모드('!' + 글 50자), 게임당 1인 1회, 스트리머 거르기 목록, 별풍선 후원 후 공 추가(후원 뒤 2분 안 채팅 1개).
+//  실제 숲 채팅·후원 연결은 숲 변경 확인(문의 2249) 승인 전까지 잠금 — 지금은 가상 채팅·가상 후원으로만 시험한다.
+const SOOP_LIVE_ALLOWED = false;
+const TEXT_MAX = 50;
+const DONOR_WAIT_MS = 120000;
+const BASE_BAD = ['시발', '씨발', 'ㅅㅂ', '병신', 'ㅂㅅ', '좆', '존나', '개새', '새끼', '미친놈', '미친년', '닥쳐', '꺼져', '느금', '니애미', '애미', '애비', '섹스', '야동', '자살', 'fuck', 'shit', 'bitch'];
+const URL_RE = /(https?:\/\/|www\.|[a-z0-9-]+\.(com|net|kr|io|me|gg|tv|ly|co)\b)/i;
+const PHONE_RE = /(\d[\s-]?){8,}/;
+function loadFilter(key) { try { return { base: true, url: true, phone: true, words: [], ...JSON.parse(localStorage.getItem(key) || '{}') }; } catch { return { base: true, url: true, phone: true, words: [] }; } }
+function squash(t) { return String(t).toLowerCase().replace(/[\s._\-~!?*^]+/g, ''); }
+
+export function renderPinballSection(opts = {}) {
   const section = el('section', 'content-card pinball-card');
   section.id = 'pinballSection';
   const head = el('div', 'pinball-head');
@@ -37,6 +48,55 @@ export function renderPinballSection() {
   const recruitState = el('span', 'pinball-recruit-state', '모집 꺼짐');
   const fakeBtn = el('button', 'button', "시험: 가상 채팅 '!손' 5명"); fakeBtn.type = 'button';
   const recruitRow = el('div', 'pinball-row'); recruitRow.append(recruitBtn, recruitState, fakeBtn);
+  //  모드: 닉네임('!손') / 자유 텍스트('!' + 글)
+  const modeWrap = el('div', 'pinball-row pinball-mode'); modeWrap.setAttribute('role', 'radiogroup'); modeWrap.setAttribute('aria-label', '모집 방식');
+  const modeBtns = [['name', "🙋 닉네임 ('!손')"], ['text', '📝 자유 텍스트 (!하고 싶은 말)']].map(([k, label]) => { const b = el('button', 'button pinball-mode-btn', label); b.type = 'button'; b.dataset.mode = k; modeWrap.append(b); return b; });
+  //  별풍선 후원한 시청자만
+  const donorRow = el('label', 'pinball-row pinball-donor');
+  const donorChk = el('input'); donorChk.type = 'checkbox';
+  const donorN = el('input', 'pinball-donor-n'); donorN.type = 'number'; donorN.min = '1'; donorN.max = '100000'; donorN.value = '10'; donorN.inputMode = 'numeric';
+  donorRow.append(donorChk, el('span', '', '별풍선'), donorN, el('span', '', '개 이상 후원한 시청자의 채팅만 공으로 추가 (후원 뒤 2분 안 채팅 1개)'));
+  const fakeDonBtn = el('button', 'button', '시험: 가상 후원 + 채팅'); fakeDonBtn.type = 'button';
+  donorRow.append(fakeDonBtn);
+  //  거르기(스트리머 지정, 이 브라우저에만 저장)
+  const filterKey = `pinball.filter.${opts.streamerId || 'default'}`;
+  let filter = loadFilter(filterKey);
+  const filterBox = el('details', 'pinball-filter');
+  const fSum = el('summary', '', '🚫 거르기 설정');
+  const fRow = el('div', 'pinball-row');
+  const mk = (k, label) => { const l = el('label', 'pinball-check'); const c = el('input'); c.type = 'checkbox'; c.checked = !!filter[k]; c.addEventListener('change', () => { filter[k] = c.checked; saveFilter(); }); l.append(c, el('span', '', label)); fRow.append(l); return c; };
+  mk('base', '기본 욕설 목록'); mk('url', '링크 막기'); mk('phone', '전화번호·긴 숫자 막기');
+  const fWords = el('textarea', 'pinball-input pinball-filter-words'); fWords.rows = 2; fWords.placeholder = '막을 단어를 쉼표나 줄바꿈으로 (예: 스포, 광고)'; fWords.value = filter.words.join(', ');
+  fWords.addEventListener('change', () => { filter.words = parseNames(fWords.value.replace(/\n/g, ',')).map((w) => w.slice(0, 20)).slice(0, 200); fWords.value = filter.words.join(', '); saveFilter(); });
+  const fNote = el('small', 'pinball-notice', '이 브라우저에만 저장돼요. 걸린 채팅은 공으로 넣지 않고 바로 버려요.');
+  filterBox.append(fSum, fRow, fWords, fNote);
+  function saveFilter() { try { localStorage.setItem(filterKey, JSON.stringify(filter)); } catch { /* 저장 불가 */ } }
+  function blocked(t) {
+    const q = squash(t);
+    if (filter.base && BASE_BAD.some((w) => q.includes(squash(w)))) return true;
+    if (filter.words.some((w) => w && q.includes(squash(w)))) return true;
+    if (filter.url && URL_RE.test(t)) return true;
+    if (filter.phone && PHONE_RE.test(t)) return true;
+    return false;
+  }
+  //  숲 연동 상태(후원·업보 탭과 같은 연결)
+  const soopRow = el('div', 'pinball-row pinball-soop');
+  const soopPill = el('span', 'pinball-soop-pill', '숲 연동 확인 중');
+  const soopGo = el('button', 'button', '후원·업보 탭에서 연결 관리'); soopGo.type = 'button';
+  const soopLive = el('label', 'pinball-check'); const soopLiveChk = el('input'); soopLiveChk.type = 'checkbox'; soopLiveChk.disabled = !SOOP_LIVE_ALLOWED;
+  soopLive.append(soopLiveChk, el('span', '', SOOP_LIVE_ALLOWED ? '실제 채팅·후원 받기' : '실제 채팅·후원 받기 (숲 확인 후 열려요)'));
+  soopRow.append(soopPill, soopGo, soopLive);
+  soopGo.addEventListener('click', () => opts.openUpbo?.());
+  function refreshSoop() {
+    const d = opts.soopStatus?.();
+    soopPill.className = 'pinball-soop-pill';
+    if (!d) { soopPill.textContent = '숲 연동: 후원·업보 탭에서 확인'; return; }
+    if (d.connected) { soopPill.textContent = `● 숲 연결됨 · ${Math.max(0, Math.round((d.expiresAt - Date.now()) / 3600000))}시간 남음`; soopPill.classList.add('is-on'); }
+    else { soopPill.textContent = d.sdkEnabled ? '숲 연결 안 됨' : '숲 연동 준비 중'; soopPill.classList.add('is-off'); }
+  }
+  refreshSoop();
+  recruitRow.before(soopRow);
+  recruitRow.after(modeWrap, donorRow, filterBox);
   const notice = el('p', 'pinball-notice', "모집을 켜면 방송 화면에 \"채팅에 !손을 입력하면 게임에 등록되고, 닉네임이 방송 화면에 표시돼요\" 안내가 먼저 나와요. 같은 시청자는 한 번만 등록돼요. 닉네임과 중복 확인용 아이디는 이 화면에서만 쓰고 서버에 저장하지 않으며, 화면을 닫거나 초기화하면 사라져요.");
   recruit.append(recruitRow, notice);
   controls.prepend(recruit);
@@ -55,6 +115,8 @@ export function renderPinballSection() {
   let raf = 0; let last = 0; let visible = false;
   let paused = false; let uiPeek = false;
   let recruiting = false; const chatIds = new Set(); let joinPops = [];
+  let mode = 'name';
+  const donors = new Map(); // 아이디 → 후원 시각(메모리에서만, 2분 지나면 버림)
 
   function rebuild() { race = createRace(names); race.balls.forEach((b, i) => { b.colorIndex = i % COLORS.length; }); }
   function addNames(list) {
@@ -63,17 +125,43 @@ export function renderPinballSection() {
   }
   // 채팅 한 줄 처리: 모집 중 + 정확히 '!손'만. 다른 채팅은 읽고 바로 버린다(저장·기록 없음).
   function onChat(msg) {
-    if (!recruiting || phase !== 'collect' || !msg || String(msg.text || '').trim() !== '!손') return false;
+    if (!recruiting || phase !== 'collect' || !msg) return false;
+    const raw = String(msg.text || '').trim();
     const id = String(msg.id || ''); const nick = String(msg.nickname || '').trim().slice(0, 12);
-    if (!id || !nick || chatIds.has(id)) return false;
-    chatIds.add(id); addNames([nick]); joinPops.push({ name: nick, t: 0 }); if (joinPops.length > 6) joinPops.shift();
+    if (!id || chatIds.has(id)) return false; // 게임당 1인 1회
+    let label;
+    if (mode === 'name') { if (raw !== '!손' || !nick) return false; label = nick; }
+    else {
+      if (!raw.startsWith('!') || raw === '!손') return false;
+      label = raw.slice(1).replace(/\s+/g, ' ').trim().slice(0, TEXT_MAX);
+      if (!label || blocked(label)) return false;
+    }
+    if (donorChk.checked) {
+      const at = donors.get(id);
+      if (!at || Date.now() - at > DONOR_WAIT_MS) return false;
+      donors.delete(id);
+    }
+    chatIds.add(id); addNames([label]); joinPops.push({ name: label, t: 0 }); if (joinPops.length > 6) joinPops.shift();
     return true;
+  }
+  //  후원 이벤트: 설정 개수 이상이면 2분 동안 그 시청자의 채팅 1개를 받는다(금액·아이디는 메모리에서만)
+  function onDonation(ev) {
+    if (!donorChk.checked || !ev) return false;
+    const id = String(ev.id || ''); const n = Number(ev.count) || 0;
+    if (!id || n < Math.max(1, Number(donorN.value) || 1) || chatIds.has(id)) return false;
+    const now = Date.now();
+    for (const [k, t] of donors) if (now - t > DONOR_WAIT_MS) donors.delete(k);
+    donors.set(id, now); return true;
   }
   function setRecruiting(on) { recruiting = !!on && phase === 'collect'; updateUi(); kick(); }
   function updateUi() {
     recruitBtn.textContent = recruiting ? '모집 마감' : "💬 '!손' 모집 시작";
     recruitBtn.disabled = phase !== 'collect';
     recruitState.textContent = recruiting ? `모집 중 · ${chatIds.size}명 참여` : '모집 꺼짐';
+    modeBtns.forEach((b) => { b.setAttribute('aria-pressed', String(b.dataset.mode === mode)); b.disabled = recruiting || phase !== 'collect'; });
+    fakeBtn.textContent = mode === 'name' ? "시험: 가상 채팅 '!손' 5명" : '시험: 가상 채팅 텍스트 5개';
+    fakeDonBtn.disabled = !recruiting || !donorChk.checked;
+    refreshSoop();
     recruitState.classList.toggle('is-on', recruiting);
     fakeBtn.disabled = !recruiting;
     count.textContent = `${names.length}명${names.length ? ` · 맵: ${race.map.name}` : ''}`;
@@ -93,7 +181,7 @@ export function renderPinballSection() {
     recruiting = false; paused = false; uiPeek = false; phase = 'race'; acc = 0; race.start(); updateUi(); kick();
     stage.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }
-  function reset() { names = []; chatIds.clear(); joinPops = []; recruiting = false; rebuild(); phase = 'collect'; paused = false; uiPeek = false; camY = 0; updateUi(); kick(); }
+  function reset() { names = []; chatIds.clear(); donors.clear(); joinPops = []; recruiting = false; rebuild(); phase = 'collect'; paused = false; uiPeek = false; camY = 0; updateUi(); kick(); }
 
   // ── 그리기 ──
   const ctx = canvas.getContext('2d');
@@ -176,7 +264,8 @@ export function renderPinballSection() {
         //  출발 칸에서 붙어 있는 공은 이름이 겹치지 않게 위아래로 엇갈려 적는다
         const ly = b.y - b.r - 3 - (phase === 'collect' ? (i % 3) * fs * 1.1 : 0);
         ctx.font = `bold ${fs}px sans-serif`;
-        ctx.strokeText(b.name, b.x, ly); ctx.fillText(b.name, b.x, ly);
+        const nm = b.name.length > 12 ? `${b.name.slice(0, 12)}…` : b.name;
+        ctx.strokeText(nm, b.x, ly); ctx.fillText(nm, b.x, ly);
       });
     }
     ctx.restore();
@@ -198,7 +287,7 @@ export function renderPinballSection() {
       const yy = 72 + (i - startIdx) * lineH;
       ctx.fillStyle = phase !== 'collect' && i < 3 ? ['#ffd700', '#e0e0e0', '#e6a15a'][i] : '#e8e2ff';
       const label = phase === 'collect' ? names[i] : `${i + 1}. ${fin[i].name}`;
-      ctx.fillText(label.length > 16 ? `${label.slice(0, 16)}…` : label, px, yy, pw);
+      ctx.fillText(label.length > 22 ? `${label.slice(0, 22)}…` : label, px, yy, pw);
     }
     ctx.restore();
     // 모집 안내(방송 화면에 그대로 보임): '!손' 입력 시 등록 + 닉네임 표시를 먼저 알린다
@@ -206,9 +295,10 @@ export function renderPinballSection() {
       const bw = boardW - 24, bx = 12, by = 8, bh = bandH - 16, k = bh / 92;
       ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 16); ctx.fill();
       ctx.textAlign = 'center'; ctx.fillStyle = '#c2477a'; ctx.font = `bold ${Math.round(30 * k)}px sans-serif`;
-      ctx.fillText('💬 채팅에 !손 입력하고 참여!', boardW / 2, by + 42 * k, bw - 24);
+      const need = donorChk.checked ? `별풍선 ${Math.max(1, Number(donorN.value) || 1)}개 이상 후원 후 ` : '';
+      ctx.fillText(mode === 'name' ? `💬 ${need}채팅에 !손 입력하고 참여!` : `💬 ${need}채팅에 !하고 싶은 말 입력!`, boardW / 2, by + 42 * k, bw - 24);
       ctx.fillStyle = '#5b4a66'; ctx.font = `${Math.round(15 * k)}px sans-serif`;
-      ctx.fillText('입력하면 게임에 등록되고, 닉네임이 방송 화면에 표시돼요', boardW / 2, by + 72 * k, bw - 24);
+      ctx.fillText(mode === 'name' ? '입력하면 게임에 등록되고, 닉네임이 방송 화면에 표시돼요' : '입력하면 게임에 등록되고, 그 글이 방송 화면에 표시돼요 (한 게임에 한 번)', boardW / 2, by + 72 * k, bw - 24);
       joinPops.forEach((p, i) => {
         p.t += dtReal; const a = Math.max(0, 1 - p.t / 3); if (!a) return;
         ctx.globalAlpha = a; ctx.fillStyle = '#ffe066'; ctx.font = 'bold 18px sans-serif';
@@ -248,7 +338,20 @@ export function renderPinballSection() {
   recruitBtn.addEventListener('click', () => setRecruiting(!recruiting));
   const FAKE = ['응원요정', '별빛팬', '구름사탕', '라임소다', '포근이', '새벽달', '말랑콩', '초코칩', '바닐라', '햇살한줌'];
   let fakeSeq = 0;
-  fakeBtn.addEventListener('click', () => { for (let i = 0; i < 5; i += 1) { const k = fakeSeq++; const nick = k < FAKE.length ? FAKE[k] : `시청자${k + 1}`; setTimeout(() => onChat({ id: `fake_${k}`, nickname: nick, text: '!손' }), i * 450); } });
+  const FAKE_TEXT = ['마인크래프트 같이 하기', '오늘 저녁은 떡볶이!', '공포게임 정주행 어때요', '노래 방송 해 주세요', '치킨 vs 피자 투표', '시발 이건 걸러져야 함', 'www.spam.com 링크도'];
+  modeBtns.forEach((b) => b.addEventListener('click', () => { mode = b.dataset.mode; updateUi(); kick(); }));
+  donorChk.addEventListener('change', () => { if (!donorChk.checked) donors.clear(); updateUi(); kick(); });
+  donorN.addEventListener('change', () => { donorN.value = String(Math.min(100000, Math.max(1, Math.round(Number(donorN.value) || 1)))); kick(); });
+  //  가상 후원: 1명은 설정 개수만큼 후원 뒤 채팅(등록), 1명은 후원 없이 채팅(무시)
+  fakeDonBtn.addEventListener('click', () => {
+    const k = fakeSeq++; const id = `fake_d${k}`; const nick = `후원팬${k + 1}`;
+    const text = mode === 'name' ? '!손' : `!${FAKE_TEXT[k % 5]}`;
+    onDonation({ id, count: Math.max(1, Number(donorN.value) || 1) });
+    setTimeout(() => onChat({ id, nickname: nick, text }), 800);
+    setTimeout(() => onChat({ id: `fake_nd${k}`, nickname: `구경팬${k + 1}`, text }), 1200);
+  });
+  fakeBtn.addEventListener('click', () => { if (mode === 'text') { for (let i = 0; i < 5; i += 1) { const k = fakeSeq++; setTimeout(() => onChat({ id: `fake_${k}`, nickname: `시청자${k + 1}`, text: `!${FAKE_TEXT[k % FAKE_TEXT.length]}` }), i * 450); } return; }
+    for (let i = 0; i < 5; i += 1) { const k = fakeSeq++; const nick = k < FAKE.length ? FAKE[k] : `시청자${k + 1}`; setTimeout(() => onChat({ id: `fake_${k}`, nickname: nick, text: '!손' }), i * 450); } });
   startBtn.addEventListener('click', start);
   gearBtn.addEventListener('click', () => { uiPeek = !uiPeek; updateUi(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && phase === 'race' && section.isConnected && visible && !document.fullscreenElement) { uiPeek = !uiPeek; updateUi(); } });
@@ -256,6 +359,6 @@ export function renderPinballSection() {
   speedBtns.forEach((b) => b.addEventListener('click', () => { speed = Number(b.dataset.speed); updateUi(); }));
   fullBtn.addEventListener('click', () => { if (document.fullscreenElement) document.exitFullscreen(); else stage.requestFullscreen?.(); });
   updateUi();
-  section.__pinball = { onChat, setRecruiting, addNames, start, reset, setSpeed: (s) => { speed = s; updateUi(); }, state: () => ({ phase, map: race.map.id, total: names.length, finished: race.finished.map((b) => b.name), raceTime: race.time }) };
+  section.__pinball = { onChat, onDonation, setMode: (m) => { mode = m; updateUi(); }, setRecruiting, addNames, start, reset, setSpeed: (s) => { speed = s; updateUi(); }, state: () => ({ phase, map: race.map.id, total: names.length, finished: race.finished.map((b) => b.name), raceTime: race.time }) };
   return section;
 }
