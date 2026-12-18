@@ -3344,12 +3344,7 @@ function renderFanPage(page, options = {}) {
     edit.addEventListener('click', () => showFanPageModal($('profileSettingsDialog')));
     actions.append(edit);
   } else {
-    //  팬: 내 통합 캐시로 이 팬페이지의 유료 디자인을 대신 열어 주기(선물). 로그인 계정만, 잔액 부족이면 충전 버튼이 보인다.
-    const gift = document.createElement('button');
-    gift.id = 'profileDesignGiftButton'; gift.type = 'button'; gift.className = 'button';
-    gift.textContent = '🎁 스트리머에게 선물'; gift.title = '내 통합 캐시로 이 스트리머의 다마고치에게 재주나 이름을 선물합니다';
-    gift.addEventListener('click', () => { if (requireFanLoginUi(false)) openDesignGiftChooser(page); });
-    actions.append(gift);
+    //  2026-12-18 무료화: 선물은 다마고치 재주·이름만 남아 '🎁 다마고치 선물' 버튼을 다마고치 탭 머리로 옮겼다.
     const editPrompt = createStreamerEditVerificationPrompt(page, '팬페이지 설정');
     if (editPrompt) actions.append(editPrompt);
   }
@@ -3545,6 +3540,14 @@ function renderFanPage(page, options = {}) {
     if (tutorialVideo) heading.append(createTutorialVideoButton(tutorialVideo));
     const editModeToggle = (tab.key === 'tamagotchi' || tab.key === 'pinball') ? null : createFanpageEditModeToggle(page);
     if (editModeToggle) heading.append(editModeToggle);
+    //  팬(스트리머 본인 아님): 내 통합 캐시로 이 팬페이지 다마고치에게 재주·이름 선물(통합상점 훈련소 선물 모드, 로그인 필요)
+    if (tab.key === 'tamagotchi' && !page.isStreamerOwner && page.isVerified !== false) {
+      const gift = document.createElement('button');
+      gift.id = 'tamagotchiGiftButton'; gift.type = 'button'; gift.className = 'button';
+      gift.textContent = '🎁 다마고치 선물'; gift.title = '내 통합 캐시로 이 스트리머의 다마고치에게 재주나 새 이름을 선물합니다(통합상점 훈련소, 새 탭)';
+      gift.addEventListener('click', () => { if (requireFanLoginUi(false)) openDesignGiftChooser(page); });
+      heading.append(gift);
+    }
     const grid = document.createElement('div');
     grid.className = 'fanpage-tab-panel-grid';
     sections.filter(Boolean).forEach((sectionElement) => grid.append(sectionElement));
