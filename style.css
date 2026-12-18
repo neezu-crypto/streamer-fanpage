@@ -3007,3 +3007,14 @@ html.tg-care-fs-lock :has(.tg-care.is-pseudo-fs){transform:none!important;filter
   .upbo-board-col { min-height: 480px; padding: 10px; }
   .upbo-board-lane { max-height: 720px; min-height: 400px; }
 }
+/* 업보 보드: 연회색 영역을 하나로 통합(칸 배경 없음), 3열 정렬 유지 + 열 사이 여백 = 빈 곳 드래그(영역 선택) 자리 (2026-12-18) */
+.upbo-board { background: rgba(127, 127, 160, 0.08); border-radius: 16px; padding: 12px 16px; gap: 32px; }
+.upbo-board-col { background: transparent; padding: 4px 0; }
+.upbo-board-col.is-over { background: rgba(107, 107, 240, 0.10); border-color: var(--accent, #6b6bf0); }
+@media (min-width: 901px) {
+  .upbo-board { gap: 40px; padding: 14px 20px; }
+  .upbo-board-col { padding: 4px 0; }
+}
+@media (max-width: 900px) {
+  .upbo-board { gap: 18px; padding: 10px 12px; }
+}
