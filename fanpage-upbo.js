@@ -315,11 +315,17 @@ function renderUpboRecordBoard(page, state) {
       box.setAttribute('aria-label', `${upboDonorLabel(record)} ${record.itemName} 선택`);
       box.addEventListener('change', () => { box.checked ? state.recordSelected.add(record.id) : state.recordSelected.delete(record.id); refreshUpboSection(page.streamer.id); });
       const name = document.createElement('strong'); name.textContent = record.itemName;
-      const qty = document.createElement('span'); qty.className = 'upbo-qty'; qty.textContent = `×${record.quantity.toLocaleString('ko-KR')}`;
-      top.append(box, name, qty, select);
-      const meta = document.createElement('small'); meta.className = 'upbo-record-meta';
-      meta.append(upboDonorNode(record), ` · ${formatUpboDateTime(record.status === 'done' && record.doneAt ? record.doneAt : record.approvedAt)}`);
-      card.append(top, meta);
+      //  2026-12-18 보드 다듬기: 이름이 윗줄 전체 폭을 쓰고, 개수는 2개 이상일 때만, 상태 고르기는 아래 줄로. 날짜는 짧게(12/18 15:17).
+      top.append(box, name);
+      if (record.quantity > 1) { const qty = document.createElement('span'); qty.className = 'upbo-qty'; qty.textContent = `×${record.quantity.toLocaleString('ko-KR')}`; top.append(qty); }
+      const meta = document.createElement('small'); meta.className = 'upbo-record-meta upbo-board-card-meta';
+      const at = new Date(record.status === 'done' && record.doneAt ? record.doneAt : record.approvedAt);
+      const short = Number.isFinite(at.getTime()) ? `${at.getMonth() + 1}/${at.getDate()} ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}` : '';
+      const when = document.createElement('span'); when.className = 'upbo-board-card-when'; when.textContent = short; when.title = formatUpboDateTime(at.getTime());
+      meta.append(upboDonorNode(record), when);
+      const bottom = document.createElement('div'); bottom.className = 'upbo-board-card-bottom';
+      bottom.append(meta, select);
+      card.append(top, bottom);
       if (record.request) { const req = document.createElement('p'); req.className = 'upbo-record-request'; req.textContent = `📝 ${record.request}`; card.append(req); }
       card.addEventListener('dragstart', (event) => {
         const ids = state.recordSelected.has(record.id) ? [...state.recordSelected] : [record.id];

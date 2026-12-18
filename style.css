@@ -2982,3 +2982,13 @@ html.tg-care-fs-lock :has(.tg-care.is-pseudo-fs){transform:none!important;filter
 
 /* 다마고치: 무료 분양 자리 남았을 때 새 친구 데려오기 버튼 (2026-12-18) */
 .tg-care-adopt-more { display: flex; justify-content: center; margin: 12px 0 0; }
+
+/* 업보 보드 다듬기 (2026-12-18): 이름은 윗줄 전체, 후원자·날짜·상태는 아랫줄, 칸 아래 흐림으로 더 있음 표시 */
+.upbo-board-card-top { flex-wrap: nowrap; align-items: flex-start; }
+.upbo-board-card-top strong { flex: 1 1 auto; min-width: 0; line-height: 1.35; word-break: keep-all; overflow-wrap: anywhere; }
+.upbo-board-card-bottom { display: flex; align-items: center; gap: 6px; margin-top: 6px; padding-left: 24px; min-width: 0; }
+.upbo-board-card-meta { flex: 1 1 auto; min-width: 0; display: flex; gap: 6px; align-items: center; overflow: hidden; white-space: nowrap; }
+.upbo-board-card-meta > :first-child { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.upbo-board-card-when { flex: none; opacity: .75; font-variant-numeric: tabular-nums; }
+.upbo-board-card-bottom .upbo-board-select { flex: none; order: 0; margin-left: 0; }
+.upbo-board-lane { max-height: 640px; -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); padding-bottom: 24px; }
