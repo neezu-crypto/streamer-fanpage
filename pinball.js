@@ -358,7 +358,7 @@ export function renderPinballSection(opts = {}) {
       const a = still ? 1 : Math.min(1, winT / 0.5); const pop = still ? 1 : 1 + 0.25 * Math.max(0, 1 - winT / 0.5) * Math.sin(winT * 12);
       const win = fin[fin.length - 1].name;
       const top = bandH, h = narrow ? ch - panelH - bandH : ch - bandH;
-      ctx.save(); ctx.globalAlpha = a;
+      ctx.save(); ctx.beginPath(); ctx.rect(0, top, boardW, h); ctx.clip(); ctx.globalAlpha = a;
       ctx.fillStyle = 'rgba(20,14,36,.72)'; ctx.fillRect(0, top, boardW, h);
       const cx = boardW / 2, cy = top + h / 2;
       //  빛 줄기(천천히 회전)
