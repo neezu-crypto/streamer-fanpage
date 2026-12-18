@@ -300,7 +300,7 @@ export function renderPinballSection(opts = {}) {
       joinPops.forEach((p, i) => {
         p.t += dtReal; const a = Math.max(0, 1 - p.t / 3); if (!a) return;
         ctx.globalAlpha = a; ctx.fillStyle = '#ffe066'; ctx.font = 'bold 18px sans-serif';
-        ctx.fillText(`🙋 ${p.name}님 참여!`, boardW / 2, by + bh + 30 + i * 24 - p.t * 8); ctx.globalAlpha = 1;
+        ctx.fillText(`🙋 ${p.name.length > 20 ? `${p.name.slice(0, 20)}…` : p.name}${mode === 'name' ? '님' : ''} 참여!`, boardW / 2, by + bh + 30 + i * 24 - p.t * 8); ctx.globalAlpha = 1;
       });
       joinPops = joinPops.filter((p) => p.t < 3);
     }
