@@ -147,7 +147,7 @@ export function renderPinballSection(opts = {}) {
   let phase = 'collect'; // collect | race | done
   let speed = 1; let acc = 0; let camY = 0;
   let raf = 0; let last = 0; let visible = false;
-  let paused = false; let uiPeek = false;
+  let paused = false; let uiPeek = false; let winT = 0;
   let recruiting = false; const chatIds = new Set(); let joinPops = [];
   let mode = 'name';
   const donors = new Map(); // 아이디 → 후원 시각(메모리에서만, 2분 지나면 버림)
@@ -204,6 +204,7 @@ export function renderPinballSection(opts = {}) {
     panes.forEach((pn, i) => { pn.hidden = i !== stepIdx; });
     stepDots.forEach((b, i) => { b.parentElement.className = i === stepIdx ? 'is-now' : i < stepIdx ? 'is-done' : ''; b.disabled = (phase !== 'collect' && i < 3) || (recruiting && i < 2) || (i === 3 && !names.length); });
     if (nav3.next) nav3.next.disabled = !names.length;
+    p4.firstChild.textContent = phase === 'done' && race.finished.length ? `🎉 당첨: ${race.finished[race.finished.length - 1].name}` : '준비 끝!';
     summary.textContent = `${mode === 'name' ? '🙋 닉네임' : '📝 자유 텍스트'}${donorChk.checked ? ` · 별풍선 딱 ${Math.max(1, Number(donorN.value) || 1)}개` : ''} · ${names.length}명${names.length ? ` · 맵: ${race.map.name}` : ''}`;
     recruitBtn.textContent = recruiting ? '■ 모집 마감' : (mode === 'name' ? "💬 채팅 '!손' 모집 시작" : '💬 채팅 텍스트 모집 시작');
     input.placeholder = mode === 'name' ? '닉네임 (쉼표로 여러 명)' : '글 (쉼표로 여러 개)';
@@ -319,17 +320,18 @@ export function renderPinballSection(opts = {}) {
     ctx.save(); ctx.translate(0, panelY);
     ctx.textAlign = 'left'; ctx.fillStyle = '#ffe066'; ctx.font = 'bold 18px sans-serif';
     const fin = race.finished;
-    ctx.fillText(phase === 'collect' ? `참가 ${names.length}명` : phase === 'done' ? '🏆 최종 순위' : `골인 ${fin.length} / ${names.length}`, px, 30);
+    ctx.fillText(phase === 'collect' ? `참가 ${names.length}명` : phase === 'done' ? '🎉 마지막 공 당첨!' : `골인 ${fin.length} / ${names.length}`, px, 30);
     ctx.fillStyle = '#b9a8ff'; ctx.font = '12px sans-serif';
     ctx.fillText(names.length ? `맵: ${race.map.name}${phase === 'race' ? ` · ${Math.floor(race.time)}초` : ''}` : '', px, 48);
     const lineH = 24; const rows = Math.max(1, Math.floor((panelH - 66) / lineH));
     const count2 = phase === 'collect' ? names.length : fin.length;
-    const startIdx = phase === 'race' ? Math.max(0, count2 - rows) : 0;
+    const startIdx = phase !== 'collect' ? Math.max(0, count2 - rows) : 0; //  끝난 뒤에도 마지막(당첨) 공이 보이게 아래쪽을 보여 준다
     ctx.font = '15px sans-serif';
     for (let i = startIdx; i < Math.min(count2, startIdx + rows); i += 1) {
       const yy = 72 + (i - startIdx) * lineH;
-      ctx.fillStyle = phase !== 'collect' && i < 3 ? ['#ffd700', '#e0e0e0', '#e6a15a'][i] : '#e8e2ff';
-      const label = phase === 'collect' ? names[i] : `${i + 1}. ${fin[i].name}`;
+      const isWin = phase === 'done' && i === count2 - 1;
+      ctx.fillStyle = isWin ? '#ffe066' : '#e8e2ff'; ctx.font = isWin ? 'bold 16px sans-serif' : '15px sans-serif';
+      const label = phase === 'collect' ? names[i] : `${isWin ? '🎉 ' : `${i + 1}. `}${fin[i].name}`;
       ctx.fillText(label.length > 22 ? `${label.slice(0, 22)}…` : label, px, yy, pw);
     }
     ctx.restore();
@@ -349,6 +351,33 @@ export function renderPinballSection(opts = {}) {
       });
       joinPops = joinPops.filter((p) => p.t < 3);
     }
+    //  2026-12-18: 마지막으로 들어온 공이 당첨. 끝나면 판 위에 크게 띄우고 다음 게임 시작 전까지 남긴다
+    if (phase === 'done' && fin.length) {
+      winT += dtReal;
+      const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const a = still ? 1 : Math.min(1, winT / 0.5); const pop = still ? 1 : 1 + 0.25 * Math.max(0, 1 - winT / 0.5) * Math.sin(winT * 12);
+      const win = fin[fin.length - 1].name;
+      const top = bandH, h = narrow ? ch - panelH - bandH : ch - bandH;
+      ctx.save(); ctx.globalAlpha = a;
+      ctx.fillStyle = 'rgba(20,14,36,.72)'; ctx.fillRect(0, top, boardW, h);
+      const cx = boardW / 2, cy = top + h / 2;
+      //  빛 줄기(천천히 회전)
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(still ? 0 : winT * 0.4);
+      for (let k = 0; k < 12; k += 1) { ctx.rotate(Math.PI / 6); ctx.fillStyle = k % 2 ? 'rgba(255,224,102,.10)' : 'rgba(255,143,216,.08)'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-40, -Math.max(boardW, h)); ctx.lineTo(40, -Math.max(boardW, h)); ctx.closePath(); ctx.fill(); }
+      ctx.restore();
+      //  색종이
+      if (!still) for (let k = 0; k < 40; k += 1) { const x = (k * 97.3 + winT * 30 * (1 + (k % 3))) % boardW; const y = top + ((k * 53.7 + winT * (60 + (k % 5) * 25)) % h); ctx.fillStyle = COLORS[k % COLORS.length]; ctx.fillRect(x, y, 6, 10); }
+      ctx.translate(cx, cy); ctx.scale(pop, pop); ctx.textAlign = 'center';
+      ctx.fillStyle = '#ffe066'; ctx.font = `bold ${Math.round(Math.min(34, boardW / 12))}px sans-serif`;
+      ctx.fillText('🎉 당첨 🎉', 0, -Math.min(70, h * 0.16));
+      //  당첨 글: 판 폭에 맞춰 최대 3줄로 줄바꿈, 글자 크기 자동
+      let fs = Math.min(64, boardW / 7); const maxW = boardW * 0.86; let lines;
+      for (;;) { ctx.font = `900 ${Math.round(fs)}px sans-serif`; lines = []; let cur = ''; for (const chr of win) { if (ctx.measureText(cur + chr).width > maxW && cur) { lines.push(cur); cur = chr; } else cur += chr; } lines.push(cur); if (lines.length <= 3 || fs <= 18) break; fs -= 4; }
+      const lh = fs * 1.2; const y0 = -((lines.length - 1) * lh) / 2 + fs * 0.35 + 10;
+      ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(4, fs / 7); ctx.strokeStyle = '#c2477a'; ctx.fillStyle = '#fff';
+      lines.forEach((ln, k) => { ctx.strokeText(ln, 0, y0 + k * lh); ctx.fillText(ln, 0, y0 + k * lh); });
+      ctx.restore();
+    } else winT = 0;
     if (speed > 1 && phase === 'race') { ctx.fillStyle = '#fff'; ctx.font = 'bold 16px sans-serif'; ctx.fillText(`${speed}×`, 10, ch - 12); }
   }
 
