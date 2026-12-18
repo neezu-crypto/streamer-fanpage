@@ -95,10 +95,8 @@ export function renderPinballSection(opts = {}) {
     else { soopPill.textContent = d.sdkEnabled ? '숲 연결 안 됨' : '숲 연동 준비 중'; soopPill.classList.add('is-off'); }
   }
   refreshSoop();
-  recruitRow.before(soopRow);
-  recruitRow.after(modeWrap, donorRow, filterBox);
   const notice = el('p', 'pinball-notice', "모집을 켜면 방송 화면에 \"채팅에 !손을 입력하면 게임에 등록되고, 닉네임이 방송 화면에 표시돼요\" 안내가 먼저 나와요. 같은 시청자는 한 번만 등록돼요. 닉네임과 중복 확인용 아이디는 이 화면에서만 쓰고 서버에 저장하지 않으며, 화면을 닫거나 초기화하면 사라져요.");
-  recruit.append(recruitRow, notice);
+  recruit.append(soopRow, recruitRow, modeWrap, donorRow, filterBox, notice);
   controls.prepend(recruit);
   const stage = el('div', 'pinball-stage');
   const canvas = el('canvas', 'pinball-canvas');

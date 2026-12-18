@@ -8,7 +8,7 @@ import { createTutorialVideoButton, closeTutorialVideo } from './fanpage-tutoria
 import { setupBugReport } from './bug-report.js?v=20261121-bug1';
 import { renderIntroDeckSection } from './intro-deck-view.js?v=20261124-editor1';
 import { renderQnaSection } from './qna-view.js?v=20261214-survey1';
-import { renderPinballSection } from './pinball.js?v=20261218-text1';
+import { renderPinballSection } from './pinball.js?v=20261218-text2';
 import { renderBestStreamerCard } from './best-streamer-check.mjs?v=20261129-best14';
 import { drainRollingPaperStickerMoveQueue } from './rolling-paper-sticker-moves.mjs?v=20261030-sticker-drag-queue';
 import { weeklyTemplate, isWeeklyTemplateId, isPremiumWeeklyTemplate, WEEKLY_TEMPLATES, WEEKLY_WIDTH, WEEKLY_HEIGHT } from './weekly-schedule-templates.mjs?v=20261112-lb1';
