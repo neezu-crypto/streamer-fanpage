@@ -629,6 +629,8 @@ function weflabHtmlToText(html) {
     const doc = new DOMParser().parseFromString(html, 'text/html');
     const trs = [...doc.querySelectorAll('tr')];
     if (!trs.length) return '';
+    //  칸 안의 줄바꿈(<br>·<div>)이 textContent에선 붙어 버리므로(예: 날짜+시각) 요소마다 뒤에 띄어쓰기를 넣는다
+    doc.body.querySelectorAll('*').forEach((node) => { if (node.parentNode) node.after(' '); });
     return trs.map((tr) => [...tr.children].map((td) => td.textContent.replace(/\s+/g, ' ').trim()).join('\t')).join('\n');
   } catch (_) { return ''; }
 }
