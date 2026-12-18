@@ -185,7 +185,10 @@ export function renderPinballSection(opts = {}) {
     if (!id || n !== Math.max(1, Number(donorN.value) || 1) || chatIds.has(id)) return false; //  설정 개수와 딱 맞는 후원만
     const now = Date.now();
     for (const [k, t] of donors) if (now - t > DONOR_WAIT_MS) donors.delete(k);
-    donors.set(id, now); return true;
+    donors.set(id, now);
+    //  2분이 되면 메모리에서 바로 지운다(참가로 이어졌거나 다시 후원했으면 그대로 둠)
+    setTimeout(() => { if (donors.get(id) === now) donors.delete(id); }, DONOR_WAIT_MS);
+    return true;
   }
   function setRecruiting(on) { recruiting = !!on && phase === 'collect'; updateUi(); kick(); }
   function updateUi() {
