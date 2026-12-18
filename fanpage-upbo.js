@@ -51,7 +51,9 @@ export function renderUpboSection(page) {
   const actions = document.createElement('div'); actions.className = 'upbo-heading-actions';
   if (canManage) {
     const add = upboButton('+ 업보 직접 추가', 'button-primary upbo-add-topic', () => openUpboAddRecord(page));
-    add.disabled = state.saving; actions.append(add);
+    const paste = upboButton('📋 위플랩 붙여넣기', 'upbo-add-topic', () => openUpboWeflabPaste(page));
+    paste.disabled = state.saving;
+    add.disabled = state.saving; actions.append(paste, add);
   } else {
     const editPrompt = createStreamerEditVerificationPrompt(page, '업보 관리');
     if (editPrompt) actions.append(editPrompt);
@@ -222,6 +224,7 @@ function renderUpboRecords(page, state) {
   state.recordSelected = state.recordSelected || new Set();
   if (!UPBO_FILTERS.some((filter) => filter.id === state.recordFilter)) state.recordFilter = 'open';
   let records = state.records;
+  if (canManage && !state.recordLayout) { try { state.recordLayout = localStorage.getItem('upbo.recordLayout') === 'board' ? 'board' : 'list'; } catch (_) { state.recordLayout = 'list'; } }
   if (canManage) {
     const summary = document.createElement('div'); summary.className = 'upbo-summary'; summary.setAttribute('role', 'group'); summary.setAttribute('aria-label', '상태별로 보기');
     const more = state.recordsHasMore ? '+' : '';
@@ -234,7 +237,7 @@ function renderUpboRecords(page, state) {
       card.addEventListener('click', () => { state.recordFilter = filter.id; state.recordSelected.clear(); refreshUpboSection(page.streamer.id); });
       summary.append(card);
     });
-    panel.append(summary);
+    if (state.recordLayout !== 'board') panel.append(summary); // 보드 보기에선 칸 머리가 같은 역할이라 숨김
     records = records.filter(UPBO_FILTERS.find((filter) => filter.id === state.recordFilter).match);
   } else {
     const search = document.createElement('input'); search.type = 'search'; search.className = 'upbo-record-search';
@@ -259,12 +262,119 @@ function renderUpboRecords(page, state) {
     undo.append(text, upboButton('되돌리기', 'upbo-small-button', () => undoUpboStatus(page)));
     panel.append(undo);
   }
-  panel.append(renderUpboRecordList(page, state, records, canManage));
+  if (canManage) {
+    //  2026-12-18 보드 보기: 대기·진행 중·완료 3칸, 카드를 끌어 다른 칸에 놓거나 카드의 상태 고르기로 바꾼다
+    const switcher = document.createElement('div'); switcher.className = 'upbo-layout-switch'; switcher.setAttribute('role', 'group'); switcher.setAttribute('aria-label', '보기 방식');
+    [['list', '☰ 목록'], ['board', '▦ 보드']].forEach(([id, label]) => {
+      const b = upboButton(label, `upbo-small-button${state.recordLayout === id ? ' is-active' : ''}`, () => {
+        state.recordLayout = id; try { localStorage.setItem('upbo.recordLayout', id); } catch (_) { /* 저장 실패해도 보기만 바뀜 */ }
+        refreshUpboSection(page.streamer.id);
+      });
+      b.setAttribute('aria-pressed', String(state.recordLayout === id)); switcher.append(b);
+    });
+    panel.append(switcher);
+  }
+  if (canManage && state.recordLayout === 'board') panel.append(renderUpboRecordBoard(page, state));
+  else panel.append(renderUpboRecordList(page, state, records, canManage));
   if (state.recordsHasMore) {
     const moreButton = upboButton(state.loadingMoreRecords ? '불러오는 중…' : '이전 업보 더 보기', 'upbo-more-button', () => loadMoreUpboRecords(page.streamer.id));
     moreButton.disabled = state.loadingMoreRecords; panel.append(moreButton);
   }
   return panel;
+}
+
+const UPBO_BOARD_COLUMNS = [['todo', '⏳ 대기'], ['doing', '🔄 진행 중'], ['done', '✅ 완료']];
+function renderUpboRecordBoard(page, state) {
+  const board = document.createElement('div'); board.className = 'upbo-board';
+  const move = (ids, status) => {
+    const targets = ids.filter((id) => { const r = state.records.find((x) => x.id === id); return r && r.status !== status; });
+    if (targets.length) setUpboRecordStatus(page, targets, status);
+  };
+  UPBO_BOARD_COLUMNS.forEach(([status, label]) => {
+    const items = state.records.filter((record) => (record.status || 'todo') === status);
+    const col = document.createElement('section'); col.className = `upbo-board-col is-${status}`; col.dataset.status = status;
+    col.setAttribute('aria-label', `${label} ${items.length}개`);
+    const head = document.createElement('header'); head.className = 'upbo-board-head';
+    const title = document.createElement('b'); title.textContent = label;
+    const count = document.createElement('span'); count.className = 'upbo-board-count'; count.textContent = `${items.length}${state.recordsHasMore ? '+' : ''}`;
+    head.append(title, count); col.append(head);
+    const lane = document.createElement('div'); lane.className = 'upbo-board-lane';
+    if (!items.length) { const empty = document.createElement('p'); empty.className = 'upbo-board-empty'; empty.textContent = '여기로 끌어다 놓기'; lane.append(empty); }
+    items.forEach((record) => {
+      const card = document.createElement('article'); card.className = `upbo-record-row upbo-board-card is-${status}${state.recordSelected.has(record.id) ? ' is-selected' : ''}`;
+      card.draggable = !state.saving; card.dataset.id = record.id;
+      const select = document.createElement('select'); select.className = 'upbo-board-select'; select.disabled = state.saving;
+      select.setAttribute('aria-label', `${record.itemName} 상태 바꾸기`);
+      UPBO_BOARD_COLUMNS.forEach(([value, text]) => select.append(new Option(text, value, false, value === status)));
+      select.addEventListener('change', () => {
+        const ids = state.recordSelected.has(record.id) ? [...state.recordSelected] : [record.id];
+        move(ids, select.value);
+      });
+      const top = document.createElement('div'); top.className = 'upbo-board-card-top';
+      const box = document.createElement('input'); box.type = 'checkbox'; box.checked = state.recordSelected.has(record.id);
+      box.setAttribute('aria-label', `${upboDonorLabel(record)} ${record.itemName} 선택`);
+      box.addEventListener('change', () => { box.checked ? state.recordSelected.add(record.id) : state.recordSelected.delete(record.id); refreshUpboSection(page.streamer.id); });
+      const name = document.createElement('strong'); name.textContent = record.itemName;
+      const qty = document.createElement('span'); qty.className = 'upbo-qty'; qty.textContent = `×${record.quantity.toLocaleString('ko-KR')}`;
+      top.append(box, name, qty, select);
+      const meta = document.createElement('small'); meta.className = 'upbo-record-meta';
+      meta.append(upboDonorNode(record), ` · ${formatUpboDateTime(record.status === 'done' && record.doneAt ? record.doneAt : record.approvedAt)}`);
+      card.append(top, meta);
+      if (record.request) { const req = document.createElement('p'); req.className = 'upbo-record-request'; req.textContent = `📝 ${record.request}`; card.append(req); }
+      card.addEventListener('dragstart', (event) => {
+        const ids = state.recordSelected.has(record.id) ? [...state.recordSelected] : [record.id];
+        event.dataTransfer.setData('text/x-upbo-ids', JSON.stringify(ids)); event.dataTransfer.effectAllowed = 'move';
+        card.classList.add('is-dragging'); board.classList.add('is-dragging');
+      });
+      card.addEventListener('dragend', () => { card.classList.remove('is-dragging'); board.classList.remove('is-dragging'); });
+      lane.append(card);
+    });
+    col.addEventListener('dragover', (event) => { if (event.dataTransfer.types.includes('text/x-upbo-ids')) { event.preventDefault(); col.classList.add('is-over'); } });
+    col.addEventListener('dragleave', (event) => { if (!col.contains(event.relatedTarget)) col.classList.remove('is-over'); });
+    col.addEventListener('drop', (event) => {
+      event.preventDefault(); col.classList.remove('is-over');
+      let ids = []; try { ids = JSON.parse(event.dataTransfer.getData('text/x-upbo-ids') || '[]'); } catch (_) { ids = []; }
+      if (Array.isArray(ids)) move(ids.filter((id) => typeof id === 'string'), status);
+    });
+    col.append(lane); board.append(col);
+  });
+  //  2026-12-18 영역 드래그 선택(PC 마우스): 카드 바깥 빈 곳에서 끌면 사각형 안 카드가 선택된다. Shift/⌘/Ctrl을 누르면 기존 선택에 더한다.
+  board.addEventListener('pointerdown', (event) => {
+    if (event.pointerType !== 'mouse' || event.button !== 0 || state.saving) return;
+    if (event.target.closest('.upbo-board-card, select, input, button, a')) return;
+    event.preventDefault();
+    const additive = event.shiftKey || event.metaKey || event.ctrlKey;
+    const startX = event.clientX; const startY = event.clientY;
+    const rect = document.createElement('div'); rect.className = 'upbo-board-marquee'; document.body.append(rect);
+    const cards = [...board.querySelectorAll('.upbo-board-card')];
+    const base = additive ? new Set(state.recordSelected) : new Set();
+    let hit = new Set(); let moved = false;
+    const onMove = (e) => {
+      const x1 = Math.min(startX, e.clientX); const y1 = Math.min(startY, e.clientY);
+      const x2 = Math.max(startX, e.clientX); const y2 = Math.max(startY, e.clientY);
+      if (!moved && x2 - x1 < 4 && y2 - y1 < 4) return;
+      moved = true;
+      Object.assign(rect.style, { left: `${x1}px`, top: `${y1}px`, width: `${x2 - x1}px`, height: `${y2 - y1}px` });
+      hit = new Set();
+      cards.forEach((card) => {
+        const r = card.getBoundingClientRect();
+        const inside = r.right > x1 && r.left < x2 && r.bottom > y1 && r.top < y2;
+        if (inside) hit.add(card.dataset.id);
+        card.classList.toggle('is-selected', inside || base.has(card.dataset.id));
+      });
+    };
+    const onUp = () => {
+      removeEventListener('pointermove', onMove); removeEventListener('pointerup', onUp); rect.remove();
+      if (!moved) { if (!additive && state.recordSelected.size) { state.recordSelected.clear(); refreshUpboSection(page.streamer.id); } return; }
+      state.recordSelected = new Set([...base, ...hit]);
+      refreshUpboSection(page.streamer.id);
+    };
+    addEventListener('pointermove', onMove); addEventListener('pointerup', onUp);
+  });
+  const help = document.createElement('p'); help.className = 'upbo-help upbo-board-help';
+  help.textContent = '끌어서 옮기기 · 빈 곳을 드래그해 여러 개 선택(Shift로 추가) · 선택한 카드는 함께 옮겨져요';
+  const wrap = document.createElement('div'); wrap.append(board, help);
+  return wrap;
 }
 
 function filterUpboRecordsBySearch(state) {
@@ -325,7 +435,7 @@ function renderUpboRecordList(page, state, records, canManage) {
     copy.append(nameLine);
     if (!grouped) {
       const detail = document.createElement('small'); detail.className = 'upbo-record-meta';
-      detail.append(upboDonorNode(record), ` · ${record.source === 'roulette' ? '🎡 룰렛' : '✍ 직접 추가'} · ${formatUpboDateTime(record.approvedAt)}`);
+      detail.append(upboDonorNode(record), ` · ${record.source === 'roulette' ? '🎡 룰렛' : record.source === 'weflab' ? '📋 위플랩' : '✍ 직접 추가'} · ${formatUpboDateTime(record.approvedAt)}`);
       copy.append(detail);
     }
     if (record.status === 'done' && record.doneAt) {
@@ -494,6 +604,126 @@ function openUpboAddRecord(page) {
   });
   dialog.append(form); dialog.addEventListener('close', () => dialog.remove(), { once: true });
   document.body.append(dialog); showFanPageModal(dialog);
+}
+
+//  2026-12-18 위플랩 붙여넣기: 위플랩 후원 목록에서 줄을 드래그해 복사→붙여넣으면 룰렛 당첨 결과를 업보로 한꺼번에 등록.
+//  표(HTML)로 오면 줄 단위로, 글자만 오면 날짜·시각을 기준으로 끊어 읽는다. 룰렛 결과가 없는 줄·'꽝'은 건너뛴다.
+export function parseWeflabUpboText(text) {
+  const chunks = String(text || '').replace(/\r/g, '').split(/(?=\d{4}-\d{2}-\d{2}\s+\d{1,2}:\d{2}:\d{2})/);
+  const rows = []; let skipped = 0;
+  for (const chunk of chunks) {
+    const when = chunk.match(/^(\d{4}-\d{2}-\d{2})\s+(\d{1,2}):(\d{2}):(\d{2})/);
+    if (!when) continue;
+    const rest = chunk.slice(when[0].length);
+    const who = rest.match(/^\s*([^\n\t]+?)\s*\(([A-Za-z0-9_]{3,24})\)/) || rest.match(/^\s*([^\n\t(]+?)\s*(?:\n|\t)/);
+    const prize = [...rest.matchAll(/(?:\(\s*\d+(?:\.\d+)?\s*%\s*\)\s*)?([^\n\t]*?)\s*당첨/g)].pop();
+    const itemName = prize ? prize[1].replace(/^\(\s*\d+(?:\.\d+)?\s*%\s*\)\s*/, '').replace(/\s+/g, ' ').trim() : '';
+    if (!who || !itemName || /꽝|다음\s*기회/.test(itemName)) { skipped += 1; continue; }
+    const at = Date.parse(`${when[1]}T${when[2].padStart(2, '0')}:${when[3]}:${when[4]}+09:00`);
+    rows.push({ nickname: who[1].trim().slice(0, 40), fanId: (who[2] || '').toLowerCase(), itemName: itemName.slice(0, 60), at: Number.isFinite(at) ? at : 0 });
+  }
+  return { rows, skipped };
+}
+function weflabHtmlToText(html) {
+  try {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const trs = [...doc.querySelectorAll('tr')];
+    if (!trs.length) return '';
+    return trs.map((tr) => [...tr.children].map((td) => td.textContent.replace(/\s+/g, ' ').trim()).join('\t')).join('\n');
+  } catch (_) { return ''; }
+}
+function openUpboWeflabPaste(page) {
+  const state = upboStateFor(page.streamer.id);
+  if (!uiCan(state.canManage) || state.saving) return;
+  const dialog = document.createElement('dialog'); dialog.className = 'account-dialog upbo-editor-dialog upbo-weflab-dialog';
+  const form = document.createElement('form'); form.className = 'account-dialog-card upbo-editor-form';
+  const heading = document.createElement('div'); heading.className = 'profile-editor-heading';
+  const title = document.createElement('h2'); title.textContent = '위플랩에서 붙여넣기';
+  const close = upboButton('×', 'profile-settings-close', () => dialog.close()); close.setAttribute('aria-label', '붙여넣기 닫기');
+  heading.append(title, close);
+  const guide = document.createElement('p'); guide.className = 'upbo-editor-note';
+  guide.textContent = '위플랩 후원 목록에서 줄을 드래그해 복사(Ctrl+C / ⌘+C)한 뒤 아래 칸에 붙여넣으세요. 룰렛 당첨 결과만 업보로 등록하고, 이미 등록된 같은 줄은 건너뛰어요.';
+  const box = document.createElement('textarea'); box.className = 'upbo-weflab-box'; box.rows = 5;
+  box.placeholder = '여기에 붙여넣기 (또는 끌어다 놓기)'; box.setAttribute('aria-label', '위플랩 후원 목록 붙여넣기');
+  const summary = document.createElement('p'); summary.className = 'upbo-weflab-summary'; summary.setAttribute('role', 'status');
+  const list = document.createElement('div'); list.className = 'upbo-weflab-list';
+  let parsed = { rows: [], skipped: 0 }; const picked = new Set();
+  const save = document.createElement('button'); save.type = 'submit'; save.className = 'button button-primary';
+  const render = () => {
+    list.replaceChildren();
+    parsed.rows.forEach((row, i) => {
+      const line = document.createElement('label'); line.className = 'upbo-weflab-row';
+      const check = document.createElement('input'); check.type = 'checkbox'; check.checked = picked.has(i);
+      check.addEventListener('change', () => { if (check.checked) picked.add(i); else picked.delete(i); update(); });
+      const when = document.createElement('small'); when.textContent = row.at ? formatUpboDateTime(row.at) : '';
+      const who = document.createElement('span'); who.textContent = row.fanId ? `${row.nickname}(${row.fanId})` : row.nickname;
+      const item = document.createElement('b'); item.textContent = row.itemName;
+      line.append(check, when, who, item); list.append(line);
+    });
+    update();
+  };
+  const update = () => {
+    summary.textContent = parsed.rows.length || parsed.skipped
+      ? `업보 ${parsed.rows.length}개를 찾았어요${parsed.skipped ? ` · 룰렛 결과가 없거나 꽝인 ${parsed.skipped}줄은 건너뜀` : ''}`
+      : '';
+    save.textContent = picked.size ? `${picked.size}개 업보 등록` : '등록';
+    save.disabled = !picked.size || state.saving;
+  };
+  const take = (html, text) => {
+    const source = (html && weflabHtmlToText(html)) || text || '';
+    parsed = parseWeflabUpboText(source);
+    picked.clear(); parsed.rows.forEach((_, i) => picked.add(i));
+    if (!parsed.rows.length) summary.textContent = '룰렛 당첨 줄을 찾지 못했어요. 위플랩 후원 목록의 줄을 드래그해 복사했는지 확인해 주세요.';
+    render();
+    if (!parsed.rows.length) summary.textContent = '룰렛 당첨 줄을 찾지 못했어요. 위플랩 후원 목록의 줄을 드래그해 복사했는지 확인해 주세요.';
+  };
+  box.addEventListener('paste', (event) => {
+    const dt = event.clipboardData; if (!dt) return;
+    event.preventDefault();
+    const text = dt.getData('text/plain'); box.value = text;
+    take(dt.getData('text/html'), text);
+  });
+  box.addEventListener('drop', (event) => {
+    const dt = event.dataTransfer; if (!dt) return;
+    event.preventDefault();
+    const text = dt.getData('text/plain'); box.value = text;
+    take(dt.getData('text/html'), text);
+  });
+  box.addEventListener('input', () => take('', box.value));
+  const footer = document.createElement('div'); footer.className = 'profile-editor-footer upbo-editor-footer';
+  const hint = document.createElement('small'); hint.textContent = `한 번에 ${300}줄까지 · 새 항목 이름은 업보 항목으로 함께 만들어져요.`;
+  const buttons = document.createElement('div'); buttons.className = 'profile-editor-footer-actions';
+  buttons.append(upboButton('취소', '', () => dialog.close()), save); footer.append(hint, buttons);
+  const example = document.createElement('details'); example.className = 'upbo-weflab-example';
+  const exampleSummary = document.createElement('summary'); exampleSummary.textContent = '복사 예시 보기';
+  const exampleImg = document.createElement('img'); exampleImg.src = 'assets/upbo/weflab-copy-example.png'; exampleImg.loading = 'lazy'; exampleImg.decoding = 'async';
+  exampleImg.alt = '위플랩 후원 목록에서 종류부터 룰렛 칸까지 여러 줄을 드래그해 선택한 예시 화면';
+  const exampleNote = document.createElement('small'); exampleNote.textContent = '종류부터 룰렛 칸까지 줄을 드래그해 파랗게 선택한 뒤 복사하세요. (예시의 닉네임·아이디는 가렸어요)';
+  example.append(exampleSummary, exampleImg, exampleNote);
+  form.append(heading, guide, example, box, summary, list, footer);
+  update();
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (save.disabled) return;
+    const rows = parsed.rows.filter((_, i) => picked.has(i));
+    save.disabled = true; save.textContent = '등록 중…'; state.saving = true;
+    try {
+      const result = (await callUpbo({ action: 'importRecords', streamerId: page.streamer.id, rows })).data || {};
+      dialog.close();
+      state.recordFilter = 'open';
+      await loadUpboBoard(page.streamer.id);
+      showToast(`업보 ${Number(result.added) || 0}개를 등록했어요.${result.duplicates ? ` 이미 있던 ${result.duplicates}개는 건너뛰었어요.` : ''}`);
+    } catch (error) {
+      showToast(error.message || '업보를 등록하지 못했어요.');
+      save.disabled = false; update();
+    } finally {
+      state.saving = false;
+      refreshUpboSection(page.streamer.id);
+    }
+  });
+  dialog.append(form); dialog.addEventListener('close', () => dialog.remove(), { once: true });
+  document.body.append(dialog); showFanPageModal(dialog);
+  box.focus();
 }
 
 // 팬별·항목별: 관리자는 서버 요약(최근 2,000건), 방문자는 불러온 기록으로 묶는다

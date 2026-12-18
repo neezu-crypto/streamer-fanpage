@@ -2926,3 +2926,48 @@ html.tg-care-fs-lock :has(.tg-care.is-pseudo-fs){transform:none!important;filter
 
 /* 제작 도구 안내(2026-12-15): 푸터 아래 한 줄 */
 .footer-made-with{margin:-6px auto 22px;padding:0 16px;max-width:900px;text-align:center;font-size:11px;line-height:1.6;opacity:.6}
+
+/* 2026-12-18 업보: 위플랩 붙여넣기 */
+.upbo-weflab-box { width: 100%; min-height: 110px; resize: vertical; border: 1.5px dashed var(--line, #ccd); border-radius: 12px; padding: 10px 12px; font: inherit; font-size: 14px; background: transparent; color: inherit; }
+.upbo-weflab-box:focus { outline: none; border-style: solid; border-color: var(--accent, #6b6bf0); }
+.upbo-weflab-summary { margin: 8px 0 4px; font-size: 13px; font-weight: 700; min-height: 1em; }
+.upbo-weflab-list { max-height: 260px; overflow: auto; display: flex; flex-direction: column; gap: 4px; }
+.upbo-weflab-row { display: grid; grid-template-columns: auto auto minmax(0, 1fr) minmax(0, 1.2fr); gap: 8px; align-items: center; padding: 6px 8px; border-radius: 10px; background: rgba(127, 127, 160, 0.08); font-size: 13px; cursor: pointer; }
+.upbo-weflab-row small { opacity: 0.7; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.upbo-weflab-row span, .upbo-weflab-row b { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 520px) { .upbo-weflab-row { grid-template-columns: auto minmax(0, 1fr); } .upbo-weflab-row small, .upbo-weflab-row span { grid-column: 2; } .upbo-weflab-row b { grid-column: 2; } }
+.upbo-weflab-example { margin: 4px 0 10px; font-size: 13px; }
+.upbo-weflab-example summary { cursor: pointer; font-weight: 700; }
+.upbo-weflab-example img { display: block; width: 100%; height: auto; margin: 8px 0 4px; border-radius: 10px; border: 1px solid rgba(127, 127, 160, 0.25); }
+.upbo-weflab-example small { opacity: 0.75; }
+
+/* 2026-12-18 업보: 보드 보기(대기·진행 중·완료) */
+.upbo-layout-switch { display: flex; gap: 6px; margin: 8px 0; justify-content: flex-end; }
+.upbo-layout-switch .is-active { background: var(--accent, #6b6bf0); color: #fff; border-color: transparent; }
+.upbo-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: stretch; }
+.upbo-board-col { border-radius: 14px; padding: 8px; background: rgba(127, 127, 160, 0.08); border: 2px solid transparent; min-height: 220px; display: flex; flex-direction: column; transition: border-color 0.15s, background 0.15s; }
+.upbo-board-col.is-over { border-color: var(--accent, #6b6bf0); background: rgba(107, 107, 240, 0.12); }
+.upbo-board-head { display: flex; justify-content: space-between; align-items: center; padding: 2px 4px 8px; font-size: 14px; }
+.upbo-board-count { font-size: 12px; font-weight: 800; padding: 1px 8px; border-radius: 99px; background: rgba(127, 127, 160, 0.18); font-variant-numeric: tabular-nums; }
+.upbo-board-col.is-todo .upbo-board-head b { color: #b7791f; }
+.upbo-board-col.is-doing .upbo-board-head b { color: #2b6cb0; }
+.upbo-board-col.is-done .upbo-board-head b { color: #2f855a; }
+.upbo-board-lane { flex: 1; display: flex; flex-direction: column; gap: 8px; max-height: 560px; overflow-y: auto; }
+.upbo-record-row.upbo-board-card { cursor: grab; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 4px; padding: 9px 10px; }
+.upbo-board-card.is-selected { outline: 2px solid var(--accent, #6b6bf0); outline-offset: -1px; }
+.upbo-board-card.is-dragging { opacity: 0.45; }
+.upbo-board-card-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.upbo-board-card-top strong { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
+.upbo-board-card .upbo-record-request { margin: 0; font-size: 12px; }
+.upbo-board-select { flex: none; font: inherit; font-size: 11px; padding: 1px 2px; max-width: 92px; border-radius: 7px; border: 1px solid rgba(127, 127, 160, 0.35); background: transparent; color: inherit; cursor: pointer; }
+.upbo-board-select option { color: #222; }
+.upbo-board-empty { margin: 0; padding: 18px 6px; text-align: center; font-size: 12px; opacity: 0.55; border: 1.5px dashed rgba(127, 127, 160, 0.35); border-radius: 10px; }
+.upbo-board.is-dragging .upbo-board-empty { opacity: 0.9; }
+.upbo-board-help { margin-top: 8px; }
+@media (max-width: 760px) {
+  .upbo-board { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; }
+  .upbo-board-col { flex: 0 0 82%; scroll-snap-align: start; }
+}
+.upbo-board-marquee { position: fixed; z-index: 50; pointer-events: none; border: 1.5px solid var(--accent, #6b6bf0); background: rgba(107, 107, 240, 0.15); border-radius: 4px; }
+.upbo-board { user-select: none; }
+.upbo-board-lane { min-height: 60px; }
