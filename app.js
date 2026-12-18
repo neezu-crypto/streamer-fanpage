@@ -20,7 +20,7 @@ import { bindFanpageVideoLibrary, renderVideoLibrarySection, videoLibraryStateFo
 import { bindFanpageMemories, refreshMemoriesSection, renderMemoriesSection, loadFanPageMemories } from './fanpage-memories.js?v=20261214-split1';
 import { bindFanpageCommentUp, renderCommentUpSection, fanPageMemoryStateFor } from './fanpage-comment-up.js?v=20261214-split1';
 import { bindFanpagePlayedGames, renderPlayedGamesSection, loadPlayedGames } from './fanpage-played-games.js?v=20261214-split1';
-import { bindFanpageDesignPass, designPreview, stopDesignPreview, openDesignGiftChooser, renderFanPageLayoutDesignDialog, designPreviewSavedLayout, designPassPriceCash, formatPreviewRemaining, startDesignPreviewTimer, openDesignPassPurchaseDialog, showFanGiftNotices } from './fanpage-design-pass.js?v=20261214-split1';
+import { bindFanpageDesignPass, designPreview, stopDesignPreview, openDesignGiftChooser, renderFanPageLayoutDesignDialog, designPreviewSavedLayout, designPassPriceCash, formatPreviewRemaining, startDesignPreviewTimer, openDesignPassPurchaseDialog, showFanGiftNotices } from './fanpage-design-pass.js?v=20261218-free1';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyAZcjQPHphENs-Bb7IfdL2qTtOMhJrRP54',
@@ -3347,7 +3347,7 @@ function renderFanPage(page, options = {}) {
     //  팬: 내 통합 캐시로 이 팬페이지의 유료 디자인을 대신 열어 주기(선물). 로그인 계정만, 잔액 부족이면 충전 버튼이 보인다.
     const gift = document.createElement('button');
     gift.id = 'profileDesignGiftButton'; gift.type = 'button'; gift.className = 'button';
-    gift.textContent = '🎁 스트리머에게 선물'; gift.title = '내 통합 캐시로 이 스트리머에게 유료 디자인이나 다마고치를 선물합니다';
+    gift.textContent = '🎁 스트리머에게 선물'; gift.title = '내 통합 캐시로 이 스트리머의 다마고치에게 재주나 이름을 선물합니다';
     gift.addEventListener('click', () => { if (requireFanLoginUi(false)) openDesignGiftChooser(page); });
     actions.append(gift);
     const editPrompt = createStreamerEditVerificationPrompt(page, '팬페이지 설정');

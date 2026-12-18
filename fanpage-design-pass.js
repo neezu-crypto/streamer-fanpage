@@ -15,8 +15,10 @@ const DESIGN_PASS_LABELS = { 3: '디자인 3(손그림 스티커북)', 4: '디�
 function numberJosa(n, withBatchim, withoutBatchim) {
   return [0, 1, 3, 6, 7, 8].includes(Math.abs(Number(n)) % 10) ? withBatchim : withoutBatchim;
 }
+//  2026-12-18 무료화: 모든 디자인 무료 개방(서버도 항상 허용). 미리보기·구매 안내는 이 값으로 자동으로 사라진다.
+const ALL_DESIGNS_FREE = true;
 function designPassOwned(page, layout = 3) {
-  return app.isAdminUser === true || page?.designPass?.[`layout${Number(layout)}`] === true;
+  return ALL_DESIGNS_FREE || app.isAdminUser === true || page?.designPass?.[`layout${Number(layout)}`] === true;
 }
 export function designPassPriceCash(page) {
   return Number(page?.designPass?.priceCash) > 0 ? Number(page.designPass.priceCash) : 30;
@@ -322,41 +324,15 @@ export function openDesignGiftChooser(page) {
   const card = document.createElement('div'); card.className = 'account-dialog-card design-pass-dialog-card';
   const title = document.createElement('h2'); title.textContent = '팬페이지에 선물하기';
   const lead = document.createElement('p'); lead.className = 'design-pass-lead';
-  lead.textContent = '내 통합 캐시로 유료 디자인을 열어 주거나 다마고치를 분양해 줄 수 있어요. 선물한 사람은 공개되지 않고, 스트리머에게 선물 알림이 가요.';
+  lead.textContent = '내 통합 캐시로 이 팬페이지 다마고치에게 재주나 새 이름을 선물할 수 있어요. 선물한 사람은 공개되지 않고, 스트리머에게 선물 알림이 가요.';
   const list = document.createElement('div'); list.className = 'design-pass-actions design-gift-choices';
   const groupHeading = (text) => { const h = document.createElement('p'); h.className = 'design-gift-group'; h.textContent = text; return h; };
-  list.append(groupHeading('팬페이지 디자인 · 여기서 바로 결제'));
-  //  이미 열린 디자인(선물받았거나 직접 산 것)은 선물할 수 없게 막는다. 확인 전에는 눌러도 결제 창에서 다시 확인한다.
-  const designChoices = new Map();
-  PAID_FANPAGE_LAYOUTS.forEach((layout) => {
-    const choice = document.createElement('button'); choice.type = 'button'; choice.className = 'button';
-    choice.textContent = `🎁 ${DESIGN_PASS_LABELS[layout]} · ${designPassPriceCash(page)}캐시`;
-    choice.title = `${DESIGN_PASS_LABELS[layout]} 이용권을 선물합니다`;
-    choice.disabled = true;
-    choice.addEventListener('click', () => { dialog.close(); openDesignPassPurchaseDialog(page, { layout, gift: true }); });
-    designChoices.set(layout, choice);
-    list.append(choice);
-  });
-  callDesignPass({ action: 'gift-status', streamerId: page.streamer.id }).then((result) => {
-    const owned = new Set((result.data?.ownedLayouts || []).map(Number));
-    designChoices.forEach((choice, layout) => {
-      if (owned.has(layout)) {
-        choice.disabled = true;
-        choice.textContent = `✓ ${DESIGN_PASS_LABELS[layout]} · 이미 열려 있어요`;
-        choice.title = '이 팬페이지에는 이미 열려 있는 디자인이라 선물할 수 없어요';
-      } else choice.disabled = false;
-    });
-  }).catch(() => { designChoices.forEach((choice) => { choice.disabled = false; }); });
   //  다마고치 선물: 통합 상점 분양소를 선물 모드(?gift=)로 연다. 결제는 상점에서 내 통합 캐시로 한다.
-  const pet = document.createElement('a'); pet.className = 'button';
-  pet.href = `https://neezu-crypto.github.io/streamer-game-series-shop/tamagotchi.html?gift=${encodeURIComponent(page.streamer.id)}`;
-  pet.target = '_blank'; pet.rel = 'noopener noreferrer';
-  pet.textContent = '🐣 새 다마고치 분양해 주기 ↗'; pet.title = '통합 상점 분양소에서 이 스트리머에게 다마고치를 선물합니다';
   const train = document.createElement('a'); train.className = 'button';
   train.href = `https://neezu-crypto.github.io/streamer-game-series-shop/tamagotchi-world.html?gift=${encodeURIComponent(page.streamer.id)}#train`;
   train.target = '_blank'; train.rel = 'noopener noreferrer';
   train.textContent = '🎓 지금 있는 다마고치에게 재주·이름 선물 ↗'; train.title = '통합 상점 훈련소에서 이 스트리머의 다마고치에게 재주나 이름을 선물합니다';
-  list.append(groupHeading('다마고치 · 통합 상점(새 탭)에서 결제'), pet, train);
+  list.append(groupHeading('다마고치 · 통합 상점(새 탭)에서 결제'), train);
   const actions = document.createElement('div'); actions.className = 'design-pass-actions';
   const close = document.createElement('button'); close.type = 'button'; close.className = 'button'; close.textContent = '닫기';
   close.addEventListener('click', () => dialog.close());
@@ -391,7 +367,7 @@ export function renderFanPageLayoutDesignDialog(page, activeLayout) {
 
   const intro = document.createElement('p');
   intro.className = 'profile-layout-dialog-intro';
-  intro.textContent = '디자인을 고르면 바로 적용되고 저장돼요. 이용권이 없는 유료 디자인은 1분 동안 미리본 뒤 원래 디자인으로 돌아와요.';
+  intro.textContent = '디자인을 고르면 바로 적용되고 저장돼요. 모든 디자인을 무료로 쓸 수 있어요.';
   const layoutChoice = document.createElement('fieldset');
   layoutChoice.className = 'profile-layout-choice';
   const layoutLegend = document.createElement('legend');
@@ -595,7 +571,7 @@ export function renderFanPageLayoutDesignDialog(page, activeLayout) {
     passPanel.hidden = owned || !isPaidLayout(draftLayout);
     passText.textContent = `디자인 ${layout}${numberJosa(layout, '은', '는')} 이용권 구매자 전용이에요(디자인마다 따로 구매). 이용권이 있으면 주간 일정표의 고급 템플릿도 쓸 수 있어요. 지금은 1분 동안 미리볼 수 있어요.`;
     buy.textContent = `디자인 ${layout} 이용권 구매 · ${designPassPriceCash(page)}캐시 (영구)`;
-    adminPassRow.hidden = app.isAdminUser !== true;
+    adminPassRow.hidden = ALL_DESIGNS_FREE || app.isAdminUser !== true;
     adminPassButton.textContent = adminOwned ? `관리자: 디자인 ${layout} 이용권 회수` : `관리자: 디자인 ${layout} 이용권 부여`;
   }
   const handlePassPurchased = (layout) => {
