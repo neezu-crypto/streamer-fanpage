@@ -50,15 +50,14 @@ export function renderPinballSection(opts = {}) {
   const recruitRow = el('div', 'pinball-row'); recruitRow.append(recruitBtn, recruitState, fakeBtn);
   //  모드: 닉네임('!손') / 자유 텍스트('!' + 글)
   const modeWrap = el('div', 'pinball-row pinball-mode'); modeWrap.setAttribute('role', 'radiogroup'); modeWrap.setAttribute('aria-label', '모집 방식');
-  const modeBtns = [['name', "🙋 닉네임 ('!손')"], ['text', '📝 자유 텍스트 (!하고 싶은 말)']].map(([k, label]) => { const b = el('button', 'button pinball-mode-btn', label); b.type = 'button'; b.dataset.mode = k; modeWrap.append(b); return b; });
+  const modeBtns = [['name', '🙋', '닉네임', "시청자가 채팅에 !손 → 닉네임이 공이 돼요"], ['text', '📝', '자유 텍스트', '!게임 이름·메뉴·추천 글(50자) → 그 글이 공이 돼요']].map(([k, ic, t, d]) => { const b = el('button', 'pinball-mode-card'); b.type = 'button'; b.dataset.mode = k; b.append(el('span', 'pinball-mode-ic', ic), el('strong', '', t), el('small', '', d)); modeWrap.append(b); return b; });
   //  별풍선 후원한 시청자만
   const donorRow = el('label', 'pinball-row pinball-donor');
   const donorChk = el('input'); donorChk.type = 'checkbox';
   const donorN = el('input', 'pinball-donor-n'); donorN.type = 'number'; donorN.min = '1'; donorN.max = '100000'; donorN.value = '10'; donorN.inputMode = 'numeric';
-  donorRow.append(donorChk, el('span', '', '별풍선'), donorN, el('span', '', '개 이상 후원한 시청자의 채팅만 공으로 추가 (후원 뒤 2분 안 채팅 1개)'));
+  donorRow.append(donorChk, el('span', '', '별풍선 딱'), donorN, el('span', '', '개 후원한 시청자만 (후원 뒤 2분 안 채팅 1개가 공이 돼요)'));
   const fakeDonBtn = el('button', 'button', '시험: 가상 후원 + 채팅'); fakeDonBtn.type = 'button';
-  donorRow.append(fakeDonBtn);
-  //  거르기(스트리머 지정, 이 브라우저에만 저장)
+    //  거르기(스트리머 지정, 이 브라우저에만 저장)
   const filterKey = `pinball.filter.${opts.streamerId || 'default'}`;
   let filter = loadFilter(filterKey);
   const filterBox = el('details', 'pinball-filter');
@@ -96,14 +95,51 @@ export function renderPinballSection(opts = {}) {
   }
   refreshSoop();
   const notice = el('p', 'pinball-notice', "모집을 켜면 방송 화면에 \"채팅에 !손을 입력하면 게임에 등록되고, 닉네임이 방송 화면에 표시돼요\" 안내가 먼저 나와요. 같은 시청자는 한 번만 등록돼요. 닉네임과 중복 확인용 아이디는 이 화면에서만 쓰고 서버에 저장하지 않으며, 화면을 닫거나 초기화하면 사라져요.");
-  recruit.append(soopRow, recruitRow, modeWrap, donorRow, filterBox, notice);
-  controls.prepend(recruit);
+  //  ── 단계별 설정(2026-12-18): ① 참가 방식 → ② 조건 → ③ 참가자 모으기 → ④ 시작. 한 번에 한 단계만 보인다.
+  const STEPS = ['참가 방식', '조건', '참가자 모으기', '시작'];
+  let stepIdx = 0;
+  const stepper = el('ol', 'pinball-stepper');
+  const stepDots = STEPS.map((t, i) => { const li = el('li'); const b = el('button', '', `${i + 1} ${t}`); b.type = 'button'; b.addEventListener('click', () => goStep(i)); li.append(b); stepper.append(li); return b; });
+  const pane = (title) => { const d = el('div', 'pinball-pane'); d.append(el('h4', 'pinball-pane-title', title)); return d; };
+  const nav = (back, nextLabel) => { const row = el('div', 'pinball-nav'); const b = el('button', 'button', '← 이전'); b.type = 'button'; b.addEventListener('click', () => goStep(stepIdx - 1)); if (back) row.append(b); let n = null; if (nextLabel) { n = el('button', 'button button-primary', nextLabel); n.type = 'button'; n.addEventListener('click', () => goStep(stepIdx + 1)); row.append(n); } return { row, next: n }; };
+  const p1 = pane('어떤 걸 공으로 만들까요?'); p1.append(modeWrap);
+  const p2 = pane('참가 조건'); const nav2 = nav(true, '다음 →');
+  filterBox.open = true; p2.append(donorRow, filterBox, nav2.row);
+  const p3 = pane('참가자 모으기'); const nav3 = nav(true, '다음 →');
+  const chips = el('div', 'pinball-chips');
+  const manual = el('div', 'pinball-manual'); manual.append(input, addBtn);
+  input.rows = 1; addBtn.textContent = '추가';
+  recruitRow.textContent = ''; recruitRow.append(recruitBtn, recruitState);
+  p3.append(soopRow, recruitRow, el('small', 'pinball-label', '직접 넣기'), manual, count, chips, nav3.row);
+  const p4 = pane('준비 끝!'); const summary = el('p', 'pinball-summary');
+  const restartAll = el('button', 'button', '처음부터'); restartAll.type = 'button';
+  const p4row = el('div', 'pinball-nav'); const back4 = el('button', 'button', '← 이전'); back4.type = 'button'; back4.addEventListener('click', () => goStep(2));
+  startBtn.classList.add('pinball-start-big'); p4row.append(back4, restartAll);
+  p4.append(summary, startBtn, p4row);
+  const panes = [p1, p2, p3, p4];
+  const wizard = el('div', 'pinball-wizard'); wizard.append(stepper, ...panes);
+  //  접는 칸: 개인정보 안내 / 관리자 시험 도구
+  const info = el('details', 'pinball-more'); info.append(el('summary', '', 'ⓘ 개인정보 안내'), notice);
+  const tools = el('details', 'pinball-more'); const toolRow = el('div', 'pinball-row'); toolRow.append(sampleBtn, fakeBtn, fakeDonBtn);
+  tools.append(el('summary', '', '🧪 시험 도구 (관리자)'), toolRow);
+  const extras = el('div', 'pinball-extras'); extras.append(info, tools);
+  controls.textContent = ''; controls.append(wizard, extras);
+  function goStep(i) {
+    if (phase !== 'collect' && i < 3) return;
+    if (recruiting && i < 2) return; //  모집 중엔 방식·조건 잠금
+    if (i === 3 && !names.length) i = 2;
+    stepIdx = Math.max(0, Math.min(3, i)); updateUi();
+  }
   const stage = el('div', 'pinball-stage');
   const canvas = el('canvas', 'pinball-canvas');
   //  게임 중엔 설정 UI를 숨기고, 판 구석 ⚙ 버튼(또는 Esc)으로 잠깐 다시 연다(2026-12-18)
   const gearBtn = el('button', 'pinball-gear', '⚙'); gearBtn.type = 'button'; gearBtn.title = '설정 보이기/숨기기 (Esc)'; gearBtn.setAttribute('aria-label', '설정 보이기/숨기기');
+  const bar = el('div', 'pinball-bar');
+  const pauseBtn = el('button', 'button', '⏸'); pauseBtn.type = 'button'; pauseBtn.title = '일시정지 / 계속';
+  bar.append(pauseBtn, speedWrap, fullBtn, resetBtn);
+  resetBtn.textContent = '↺ 초기화'; fullBtn.textContent = '⛶';  fullBtn.title = '크게 보기';
   stage.append(canvas, gearBtn);
-  section.append(head, controls, stage);
+  section.append(head, controls, stage, bar);
 
   // ── 상태 ──
   let names = [];
@@ -146,14 +182,13 @@ export function renderPinballSection(opts = {}) {
   function onDonation(ev) {
     if (!donorChk.checked || !ev) return false;
     const id = String(ev.id || ''); const n = Number(ev.count) || 0;
-    if (!id || n < Math.max(1, Number(donorN.value) || 1) || chatIds.has(id)) return false;
+    if (!id || n !== Math.max(1, Number(donorN.value) || 1) || chatIds.has(id)) return false; //  설정 개수와 딱 맞는 후원만
     const now = Date.now();
     for (const [k, t] of donors) if (now - t > DONOR_WAIT_MS) donors.delete(k);
     donors.set(id, now); return true;
   }
   function setRecruiting(on) { recruiting = !!on && phase === 'collect'; updateUi(); kick(); }
   function updateUi() {
-    recruitBtn.textContent = recruiting ? '모집 마감' : "💬 '!손' 모집 시작";
     recruitBtn.disabled = phase !== 'collect';
     recruitState.textContent = recruiting ? `모집 중 · ${chatIds.size}명 참여` : '모집 꺼짐';
     modeBtns.forEach((b) => { b.setAttribute('aria-pressed', String(b.dataset.mode === mode)); b.disabled = recruiting || phase !== 'collect'; });
@@ -162,13 +197,23 @@ export function renderPinballSection(opts = {}) {
     refreshSoop();
     recruitState.classList.toggle('is-on', recruiting);
     fakeBtn.disabled = !recruiting;
-    count.textContent = `${names.length}명${names.length ? ` · 맵: ${race.map.name}` : ''}`;
-    startBtn.textContent = phase === 'race' ? (paused ? '▶ 계속' : '⏸ 일시정지') : phase === 'done' ? '↻ 다시' : '▶ 시작';
+    count.textContent = `참가 ${names.length}명`;
+    startBtn.textContent = phase === 'race' ? (paused ? '▶ 계속' : '⏸ 일시정지') : phase === 'done' ? '↻ 같은 참가자로 다시' : `▶ 게임 시작 (${names.length}명)`;
+    pauseBtn.textContent = paused ? '▶' : '⏸'; pauseBtn.disabled = phase !== 'race';
+    if (phase === 'done') stepIdx = 3;
+    panes.forEach((pn, i) => { pn.hidden = i !== stepIdx; });
+    stepDots.forEach((b, i) => { b.parentElement.className = i === stepIdx ? 'is-now' : i < stepIdx ? 'is-done' : ''; b.disabled = (phase !== 'collect' && i < 3) || (recruiting && i < 2) || (i === 3 && !names.length); });
+    if (nav3.next) nav3.next.disabled = !names.length;
+    summary.textContent = `${mode === 'name' ? '🙋 닉네임' : '📝 자유 텍스트'}${donorChk.checked ? ` · 별풍선 딱 ${Math.max(1, Number(donorN.value) || 1)}개` : ''} · ${names.length}명${names.length ? ` · 맵: ${race.map.name}` : ''}`;
+    recruitBtn.textContent = recruiting ? '■ 모집 마감' : (mode === 'name' ? "💬 채팅 '!손' 모집 시작" : '💬 채팅 텍스트 모집 시작');
+    input.placeholder = mode === 'name' ? '닉네임 (쉼표로 여러 명)' : '글 (쉼표로 여러 개)';
+    chips.textContent = '';
+    names.forEach((n, i) => { const c = el('span', 'pinball-chip'); c.append(el('span', '', n.length > 18 ? `${n.slice(0, 18)}…` : n)); if (phase === 'collect') { const x = el('button', '', '✕'); x.type = 'button'; x.title = '빼기'; x.addEventListener('click', () => { names.splice(i, 1); rebuild(); updateUi(); kick(); }); c.append(x); } chips.append(c); });
     startBtn.disabled = phase === 'collect' && names.length < 1;
     //  설정 UI: 모으는 중·끝난 뒤엔 보이고, 경주 중엔 숨김(⚙·Esc·일시정지로 잠깐 보기)
     const hideUi = phase === 'race' && !paused && !uiPeek;
     section.classList.toggle('is-racing', hideUi);
-    gearBtn.hidden = phase !== 'race';
+    gearBtn.hidden = true;
     addBtn.disabled = sampleBtn.disabled = input.disabled = phase !== 'collect';
     speedBtns.forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.speed) === speed)));
   }
@@ -177,9 +222,9 @@ export function renderPinballSection(opts = {}) {
     if (phase === 'done') { rebuild(); phase = 'collect'; camY = 0; }
     if (!names.length) return;
     recruiting = false; paused = false; uiPeek = false; phase = 'race'; acc = 0; race.start(); updateUi(); kick();
-    stage.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    section.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }
-  function reset() { names = []; chatIds.clear(); donors.clear(); joinPops = []; recruiting = false; rebuild(); phase = 'collect'; paused = false; uiPeek = false; camY = 0; updateUi(); kick(); }
+  function reset() { stepIdx = 0; names = []; chatIds.clear(); donors.clear(); joinPops = []; recruiting = false; rebuild(); phase = 'collect'; paused = false; uiPeek = false; camY = 0; updateUi(); kick(); }
 
   // ── 그리기 ──
   const ctx = canvas.getContext('2d');
@@ -293,7 +338,7 @@ export function renderPinballSection(opts = {}) {
       const bw = boardW - 24, bx = 12, by = 8, bh = bandH - 16, k = bh / 92;
       ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 16); ctx.fill();
       ctx.textAlign = 'center'; ctx.fillStyle = '#c2477a'; ctx.font = `bold ${Math.round(30 * k)}px sans-serif`;
-      const need = donorChk.checked ? `별풍선 ${Math.max(1, Number(donorN.value) || 1)}개 이상 후원 후 ` : '';
+      const need = donorChk.checked ? `별풍선 딱 ${Math.max(1, Number(donorN.value) || 1)}개 후원 후 ` : '';
       ctx.fillText(mode === 'name' ? `💬 ${need}채팅에 !손 입력하고 참여!` : `💬 ${need}채팅에 !하고 싶은 말 입력!`, boardW / 2, by + 42 * k, bw - 24);
       ctx.fillStyle = '#5b4a66'; ctx.font = `${Math.round(15 * k)}px sans-serif`;
       ctx.fillText(mode === 'name' ? '입력하면 게임에 등록되고, 닉네임이 방송 화면에 표시돼요' : '입력하면 게임에 등록되고, 그 글이 방송 화면에 표시돼요 (한 게임에 한 번)', boardW / 2, by + 72 * k, bw - 24);
@@ -337,7 +382,9 @@ export function renderPinballSection(opts = {}) {
   const FAKE = ['응원요정', '별빛팬', '구름사탕', '라임소다', '포근이', '새벽달', '말랑콩', '초코칩', '바닐라', '햇살한줌'];
   let fakeSeq = 0;
   const FAKE_TEXT = ['마인크래프트 같이 하기', '오늘 저녁은 떡볶이!', '공포게임 정주행 어때요', '노래 방송 해 주세요', '치킨 vs 피자 투표', '시발 이건 걸러져야 함', 'www.spam.com 링크도'];
-  modeBtns.forEach((b) => b.addEventListener('click', () => { mode = b.dataset.mode; updateUi(); kick(); }));
+  modeBtns.forEach((b) => b.addEventListener('click', () => { mode = b.dataset.mode; goStep(1); kick(); }));
+  pauseBtn.addEventListener('click', start);
+  restartAll.addEventListener('click', () => { reset(); goStep(0); });
   donorChk.addEventListener('change', () => { if (!donorChk.checked) donors.clear(); updateUi(); kick(); });
   donorN.addEventListener('change', () => { donorN.value = String(Math.min(100000, Math.max(1, Math.round(Number(donorN.value) || 1)))); kick(); });
   //  가상 후원: 1명은 설정 개수만큼 후원 뒤 채팅(등록), 1명은 후원 없이 채팅(무시)

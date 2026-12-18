@@ -35,3 +35,43 @@
 #pinballSection .pinball-soop-pill{font-size:12px;font-weight:800;padding:3px 10px;border-radius:99px;background:rgba(0,0,0,.06)}
 #pinballSection .pinball-soop-pill.is-on{background:rgba(111,208,140,.2);color:#2a7a45}
 #pinballSection .pinball-soop-pill.is-off{color:#8a6a7a}
+/* 2026-12-18: 단계별 설정(①방식 ②조건 ③모으기 ④시작) + 판 아래 조작 막대 */
+#pinballSection .pinball-wizard{display:grid;gap:14px;padding:16px;border-radius:18px;background:rgba(255,126,182,.06);border:1px solid rgba(194,71,122,.16)}
+#pinballSection .pinball-stepper{display:flex;gap:6px;margin:0;padding:0;list-style:none;overflow-x:auto}
+#pinballSection .pinball-stepper li{flex:1;min-width:0}
+#pinballSection .pinball-stepper button{width:100%;padding:8px 6px;border:0;border-bottom:3px solid rgba(0,0,0,.08);background:none;font:inherit;font-size:13px;font-weight:700;opacity:.5;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pinballSection .pinball-stepper .is-done button{opacity:.8;border-color:rgba(194,71,122,.4)}
+#pinballSection .pinball-stepper .is-now button{opacity:1;color:#c2477a;border-color:#c2477a}
+#pinballSection .pinball-stepper button:disabled{cursor:default}
+#pinballSection .pinball-pane{display:grid;gap:12px}
+#pinballSection .pinball-pane[hidden]{display:none}
+#pinballSection .pinball-pane-title{margin:0;font-size:17px}
+#pinballSection .pinball-mode{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+#pinballSection .pinball-mode-card{display:grid;gap:4px;justify-items:start;text-align:left;padding:18px;border-radius:16px;border:2px solid rgba(0,0,0,.08);background:#fff;font:inherit;cursor:pointer;transition:border-color .15s,transform .15s}
+#pinballSection .pinball-mode-card:hover:not(:disabled){border-color:#c2477a;transform:translateY(-2px)}
+#pinballSection .pinball-mode-card[aria-pressed=true]{border-color:#c2477a;background:rgba(255,126,182,.08)}
+#pinballSection .pinball-mode-card:disabled{opacity:.5;cursor:default}
+#pinballSection .pinball-mode-ic{font-size:28px}
+#pinballSection .pinball-mode-card strong{font-size:16px}
+#pinballSection .pinball-mode-card small{font-size:12px;opacity:.7;line-height:1.5}
+#pinballSection .pinball-nav{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap}
+#pinballSection .pinball-nav .button-primary{margin-left:auto}
+#pinballSection .pinball-manual{display:flex;gap:6px}
+#pinballSection .pinball-manual .pinball-input{min-height:40px;resize:none;flex:1}
+#pinballSection .pinball-label{font-weight:800;opacity:.7}
+#pinballSection .pinball-chips{display:flex;flex-wrap:wrap;gap:6px;max-height:140px;overflow:auto}
+#pinballSection .pinball-chip{display:inline-flex;align-items:center;gap:4px;padding:4px 6px 4px 10px;border-radius:99px;background:#fff;border:1px solid rgba(0,0,0,.1);font-size:13px}
+#pinballSection .pinball-chip button{border:0;background:none;cursor:pointer;opacity:.5;font-size:12px;padding:0 2px}
+#pinballSection .pinball-chip button:hover{opacity:1}
+#pinballSection .pinball-summary{margin:0;font-weight:700}
+#pinballSection .pinball-start-big{justify-self:center;min-width:min(320px,100%);padding:16px 28px;font-size:18px;font-weight:900}
+#pinballSection .pinball-filter{padding:10px 12px;border-radius:12px;background:#fff;border:1px solid rgba(0,0,0,.06)}
+#pinballSection .pinball-extras{display:flex;gap:16px;flex-wrap:wrap;font-size:13px}
+#pinballSection .pinball-more summary{cursor:pointer;opacity:.7}
+#pinballSection .pinball-more[open]{flex-basis:100%}
+#pinballSection .pinball-more>*+*{margin-top:8px}
+#pinballSection .pinball-bar{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;margin-top:8px;opacity:.55;transition:opacity .2s}
+#pinballSection .pinball-bar:hover,#pinballSection .pinball-bar:focus-within{opacity:1}
+#pinballSection .pinball-bar .button{padding:6px 12px;min-height:0}
+@media (max-width:600px){#pinballSection .pinball-wizard{padding:12px}#pinballSection .pinball-stepper button{font-size:11px}}
+#pinballSection .pinball-stage{height:max(360px,calc(100vh - 190px));height:max(360px,calc(100dvh - 190px))}
