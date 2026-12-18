@@ -2971,3 +2971,11 @@ html.tg-care-fs-lock :has(.tg-care.is-pseudo-fs){transform:none!important;filter
 .upbo-board-marquee { position: fixed; z-index: 50; pointer-events: none; border: 1.5px solid var(--accent, #6b6bf0); background: rgba(107, 107, 240, 0.15); border-radius: 4px; }
 .upbo-board { user-select: none; }
 .upbo-board-lane { min-height: 60px; }
+
+/* 좁은 칸(디자인에 따라 업보 정리가 화면 절반일 때): 상태 고르기를 카드 아래 줄로 내려 업보 이름 폭 확보 */
+.upbo-board-wrap { container-type: inline-size; }
+@container (max-width: 640px) {
+  .upbo-board-card-top { flex-wrap: wrap; }
+  .upbo-board-card-top .upbo-board-select { order: 5; margin-left: 24px; max-width: none; }
+  .upbo-board-col { padding: 6px; }
+}

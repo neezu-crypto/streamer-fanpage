@@ -373,7 +373,7 @@ function renderUpboRecordBoard(page, state) {
   });
   const help = document.createElement('p'); help.className = 'upbo-help upbo-board-help';
   help.textContent = '끌어서 옮기기 · 빈 곳을 드래그해 여러 개 선택(Shift로 추가) · 선택한 카드는 함께 옮겨져요';
-  const wrap = document.createElement('div'); wrap.append(board, help);
+  const wrap = document.createElement('div'); wrap.className = 'upbo-board-wrap'; wrap.append(board, help);
   return wrap;
 }
 
