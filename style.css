@@ -2999,3 +2999,11 @@ html.tg-care-fs-lock :has(.tg-care.is-pseudo-fs){transform:none!important;filter
 /* 보드 카드 3줄: 업보 이름 / 후원자(전체 폭) / 날짜·상태 고르기 */
 .upbo-board-card-meta { flex: 1 1 100%; }
 .upbo-board-card-when { font-size: .78rem; }
+/* 업보 보드 PC 넓히기 (2026-12-18): 보드 보기일 때 업보 정리를 탭 전체 폭으로, 룰렛 확률은 아래로. 칸을 높여 끌어 놓을 자리·영역 선택 자리 확대 */
+@media (min-width: 901px) {
+  #fanPageView:not(.fanpage-layout-4) .fanpage-tab-columns.fanpage-upbo-columns:has(.upbo-board) { grid-template-columns: minmax(0, 1fr); display: grid; }
+  #fanPageView:not(.fanpage-layout-4) .fanpage-upbo-columns:has(.upbo-board) > .fanpage-tab-column { display: grid; min-width: 0; }
+  .upbo-board { gap: 14px; }
+  .upbo-board-col { min-height: 480px; padding: 10px; }
+  .upbo-board-lane { max-height: 720px; min-height: 400px; }
+}
