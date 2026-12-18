@@ -42,7 +42,9 @@ export function renderPinballSection() {
   controls.prepend(recruit);
   const stage = el('div', 'pinball-stage');
   const canvas = el('canvas', 'pinball-canvas');
-  stage.append(canvas);
+  //  게임 중엔 설정 UI를 숨기고, 판 구석 ⚙ 버튼(또는 Esc)으로 잠깐 다시 연다(2026-12-18)
+  const gearBtn = el('button', 'pinball-gear', '⚙'); gearBtn.type = 'button'; gearBtn.title = '설정 보이기/숨기기 (Esc)'; gearBtn.setAttribute('aria-label', '설정 보이기/숨기기');
+  stage.append(canvas, gearBtn);
   section.append(head, controls, stage);
 
   // ── 상태 ──
@@ -51,6 +53,7 @@ export function renderPinballSection() {
   let phase = 'collect'; // collect | race | done
   let speed = 1; let acc = 0; let camY = 0;
   let raf = 0; let last = 0; let visible = false;
+  let paused = false; let uiPeek = false;
   let recruiting = false; const chatIds = new Set(); let joinPops = [];
 
   function rebuild() { race = createRace(names); race.balls.forEach((b, i) => { b.colorIndex = i % COLORS.length; }); }
@@ -74,12 +77,23 @@ export function renderPinballSection() {
     recruitState.classList.toggle('is-on', recruiting);
     fakeBtn.disabled = !recruiting;
     count.textContent = `${names.length}명${names.length ? ` · 맵: ${race.map.name}` : ''}`;
-    startBtn.disabled = phase !== 'collect' || names.length < 1;
+    startBtn.textContent = phase === 'race' ? (paused ? '▶ 계속' : '⏸ 일시정지') : phase === 'done' ? '↻ 다시' : '▶ 시작';
+    startBtn.disabled = phase === 'collect' && names.length < 1;
+    //  설정 UI: 모으는 중·끝난 뒤엔 보이고, 경주 중엔 숨김(⚙·Esc·일시정지로 잠깐 보기)
+    const hideUi = phase === 'race' && !paused && !uiPeek;
+    section.classList.toggle('is-racing', hideUi);
+    gearBtn.hidden = phase !== 'race';
     addBtn.disabled = sampleBtn.disabled = input.disabled = phase !== 'collect';
     speedBtns.forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.speed) === speed)));
   }
-  function start() { if (phase !== 'collect' || !names.length) return; recruiting = false; phase = 'race'; acc = 0; race.start(); updateUi(); kick(); }
-  function reset() { names = []; chatIds.clear(); joinPops = []; recruiting = false; rebuild(); phase = 'collect'; camY = 0; updateUi(); kick(); }
+  function start() {
+    if (phase === 'race') { paused = !paused; uiPeek = false; updateUi(); kick(); return; }
+    if (phase === 'done') { rebuild(); phase = 'collect'; camY = 0; }
+    if (!names.length) return;
+    recruiting = false; paused = false; uiPeek = false; phase = 'race'; acc = 0; race.start(); updateUi(); kick();
+    stage.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
+  function reset() { names = []; chatIds.clear(); joinPops = []; recruiting = false; rebuild(); phase = 'collect'; paused = false; uiPeek = false; camY = 0; updateUi(); kick(); }
 
   // ── 그리기 ──
   const ctx = canvas.getContext('2d');
@@ -91,10 +105,16 @@ export function renderPinballSection() {
     if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) { canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr); }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = '#1d1830'; ctx.fillRect(0, 0, cw, ch);
-    const panelW = Math.min(260, cw * 0.32);
-    const boardW = cw - panelW;
-    const scale = Math.min(boardW / W, ch / 700);
-    const viewH = ch / scale;
+    //  좁은 화면(모바일)은 순위표를 판 아래로 내린다
+    const narrow = cw < 600;
+    const panelW = narrow ? cw : Math.min(300, cw * 0.28);
+    const panelH = narrow ? Math.min(170, ch * 0.3) : ch;
+    const boardW = narrow ? cw : cw - panelW;
+    //  '!손' 모집 안내는 판 바깥 위쪽 띠에 그린다(판을 가리지 않게)
+    const bandH = recruiting ? Math.min(110, ch * 0.16) : 0;
+    const bh2 = ch - bandH - (narrow ? panelH : 0);
+    const scale = Math.min(boardW / W, bh2 / 700);
+    const viewH = bh2 / scale;
     const offX = (boardW - W * scale) / 2;
     const live = phase === 'collect' ? race.balls : race.live;
     // 선두 5명(정렬 없이 한 번 훑기)
@@ -111,7 +131,7 @@ export function renderPinballSection() {
     target = Math.max(0, Math.min(course.H - viewH, target));
     const ease = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : Math.min(1, dtReal * 4);
     camY += (target - camY) * ease;
-    ctx.save(); ctx.translate(offX, 0); ctx.scale(scale, scale); ctx.translate(0, -camY);
+    ctx.save(); ctx.beginPath(); ctx.rect(0, bandH, boardW, bh2); ctx.clip(); ctx.translate(offX, bandH); ctx.scale(scale, scale); ctx.translate(0, -camY);
     ctx.fillStyle = '#2a2342'; ctx.fillRect(0, 0, W, course.H);
     const t0 = camY - 40, t1 = camY + viewH + 40;
     // 섞는 통 표시
@@ -161,14 +181,16 @@ export function renderPinballSection() {
     }
     ctx.restore();
     // 순위표
-    const px = boardW + 10, pw = panelW - 20;
-    ctx.fillStyle = 'rgba(255,255,255,.06)'; ctx.fillRect(boardW, 0, panelW, ch);
+    const panelX = narrow ? 0 : boardW, panelY = narrow ? ch - panelH : 0;
+    const px = panelX + 10, pw = panelW - 20;
+    ctx.fillStyle = 'rgba(255,255,255,.06)'; ctx.fillRect(panelX, panelY, panelW, panelH);
+    ctx.save(); ctx.translate(0, panelY);
     ctx.textAlign = 'left'; ctx.fillStyle = '#ffe066'; ctx.font = 'bold 18px sans-serif';
     const fin = race.finished;
     ctx.fillText(phase === 'collect' ? `참가 ${names.length}명` : phase === 'done' ? '🏆 최종 순위' : `골인 ${fin.length} / ${names.length}`, px, 30);
     ctx.fillStyle = '#b9a8ff'; ctx.font = '12px sans-serif';
     ctx.fillText(names.length ? `맵: ${race.map.name}${phase === 'race' ? ` · ${Math.floor(race.time)}초` : ''}` : '', px, 48);
-    const lineH = 24; const rows = Math.floor((ch - 66) / lineH);
+    const lineH = 24; const rows = Math.max(1, Math.floor((panelH - 66) / lineH));
     const count2 = phase === 'collect' ? names.length : fin.length;
     const startIdx = phase === 'race' ? Math.max(0, count2 - rows) : 0;
     ctx.font = '15px sans-serif';
@@ -178,14 +200,15 @@ export function renderPinballSection() {
       const label = phase === 'collect' ? names[i] : `${i + 1}. ${fin[i].name}`;
       ctx.fillText(label.length > 16 ? `${label.slice(0, 16)}…` : label, px, yy, pw);
     }
+    ctx.restore();
     // 모집 안내(방송 화면에 그대로 보임): '!손' 입력 시 등록 + 닉네임 표시를 먼저 알린다
     if (recruiting) {
-      const bw = Math.min(boardW - 40, 560), bx = (boardW - bw) / 2, by = 18, bh = 92;
-      ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 18); ctx.fill();
-      ctx.textAlign = 'center'; ctx.fillStyle = '#c2477a'; ctx.font = 'bold 30px sans-serif';
-      ctx.fillText('💬 채팅에 !손 입력하고 참여!', boardW / 2, by + 42);
-      ctx.fillStyle = '#5b4a66'; ctx.font = '15px sans-serif';
-      ctx.fillText('입력하면 게임에 등록되고, 닉네임이 방송 화면에 표시돼요', boardW / 2, by + 72, bw - 24);
+      const bw = boardW - 24, bx = 12, by = 8, bh = bandH - 16, k = bh / 92;
+      ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 16); ctx.fill();
+      ctx.textAlign = 'center'; ctx.fillStyle = '#c2477a'; ctx.font = `bold ${Math.round(30 * k)}px sans-serif`;
+      ctx.fillText('💬 채팅에 !손 입력하고 참여!', boardW / 2, by + 42 * k, bw - 24);
+      ctx.fillStyle = '#5b4a66'; ctx.font = `${Math.round(15 * k)}px sans-serif`;
+      ctx.fillText('입력하면 게임에 등록되고, 닉네임이 방송 화면에 표시돼요', boardW / 2, by + 72 * k, bw - 24);
       joinPops.forEach((p, i) => {
         p.t += dtReal; const a = Math.max(0, 1 - p.t / 3); if (!a) return;
         ctx.globalAlpha = a; ctx.fillStyle = '#ffe066'; ctx.font = 'bold 18px sans-serif';
@@ -202,13 +225,13 @@ export function renderPinballSection() {
     if (!visible || document.hidden || !section.isConnected) return;
     const dtReal = last ? Math.min(0.1, (now - last) / 1000) : 0;
     last = now;
-    if (phase === 'race') {
+    if (phase === 'race' && !paused) {
       acc += dtReal * speed; let n = 0;
       // 60fps 방어: 배속만큼만(+여유) 계산하고, 물리가 9ms를 넘으면 화면을 끊지 않고 경주를 잠깐 느리게 한다
       const cap = Math.ceil(speed * 4) + 2; const tStart = performance.now();
       while (acc >= STEP && n < cap && (n < 2 || performance.now() - tStart < PHYSICS_BUDGET_MS)) { race.step(STEP); acc -= STEP; n += 1; }
       if (acc >= STEP) acc = 0;
-      if (race.done()) { phase = 'done'; updateUi(); }
+      if (race.done()) { phase = 'done'; paused = false; uiPeek = false; updateUi(); }
     }
     draw(dtReal);
     raf = requestAnimationFrame(frame);
@@ -227,6 +250,8 @@ export function renderPinballSection() {
   let fakeSeq = 0;
   fakeBtn.addEventListener('click', () => { for (let i = 0; i < 5; i += 1) { const k = fakeSeq++; const nick = k < FAKE.length ? FAKE[k] : `시청자${k + 1}`; setTimeout(() => onChat({ id: `fake_${k}`, nickname: nick, text: '!손' }), i * 450); } });
   startBtn.addEventListener('click', start);
+  gearBtn.addEventListener('click', () => { uiPeek = !uiPeek; updateUi(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && phase === 'race' && section.isConnected && visible && !document.fullscreenElement) { uiPeek = !uiPeek; updateUi(); } });
   resetBtn.addEventListener('click', reset);
   speedBtns.forEach((b) => b.addEventListener('click', () => { speed = Number(b.dataset.speed); updateUi(); }));
   fullBtn.addEventListener('click', () => { if (document.fullscreenElement) document.exitFullscreen(); else stage.requestFullscreen?.(); });

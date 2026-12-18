@@ -14,3 +14,12 @@
 #pinballSection .pinball-recruit-state{font-weight:800;font-size:13px;opacity:.7}
 #pinballSection .pinball-recruit-state.is-on{color:#c2477a;opacity:1}
 #pinballSection .pinball-notice{margin:0;font-size:12px;line-height:1.6;opacity:.8}
+/* 2026-12-18: 핀볼 탭은 페이지 폭 전체 사용, 게임판이 화면을 채움. 경주 중엔 설정 UI 숨김(⚙·Esc로 잠깐 보기) */
+#fanPageView .fanpage-tab-panel-grid>#pinballSection{grid-column:1/-1}
+#pinballSection .pinball-stage{aspect-ratio:auto;height:max(360px,calc(100vh - 150px));height:max(360px,calc(100dvh - 150px))}
+#pinballSection.is-racing .pinball-head,#pinballSection.is-racing .pinball-controls{display:none}
+#pinballSection.is-racing .pinball-stage{margin-top:0}
+#pinballSection .pinball-gear{position:absolute;top:10px;right:10px;z-index:2;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:20px;cursor:pointer;opacity:.55;transition:opacity .2s}
+#pinballSection .pinball-gear:hover,#pinballSection .pinball-gear:focus-visible{opacity:1}
+#pinballSection .pinball-gear[hidden]{display:none}
+@media (max-width:600px){#pinballSection .pinball-stage{height:max(420px,calc(100dvh - 120px))}}
