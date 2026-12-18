@@ -322,9 +322,9 @@ function renderUpboRecordBoard(page, state) {
       const at = new Date(record.status === 'done' && record.doneAt ? record.doneAt : record.approvedAt);
       const short = Number.isFinite(at.getTime()) ? `${at.getMonth() + 1}/${at.getDate()} ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}` : '';
       const when = document.createElement('span'); when.className = 'upbo-board-card-when'; when.textContent = short; when.title = formatUpboDateTime(at.getTime());
-      meta.append(upboDonorNode(record), when);
+      meta.append(upboDonorNode(record));
       const bottom = document.createElement('div'); bottom.className = 'upbo-board-card-bottom';
-      bottom.append(meta, select);
+      bottom.append(meta, when, select);
       card.append(top, bottom);
       if (record.request) { const req = document.createElement('p'); req.className = 'upbo-record-request'; req.textContent = `📝 ${record.request}`; card.append(req); }
       card.addEventListener('dragstart', (event) => {

@@ -2996,3 +2996,6 @@ html.tg-care-fs-lock :has(.tg-care.is-pseudo-fs){transform:none!important;filter
 .upbo-board-card-bottom { flex-wrap: wrap; row-gap: 4px; }
 .upbo-board-card-meta { flex: 1 1 100%; }
 .upbo-board-card-bottom .upbo-board-select { margin-left: auto; }
+/* 보드 카드 3줄: 업보 이름 / 후원자(전체 폭) / 날짜·상태 고르기 */
+.upbo-board-card-meta { flex: 1 1 100%; }
+.upbo-board-card-when { font-size: .78rem; }
