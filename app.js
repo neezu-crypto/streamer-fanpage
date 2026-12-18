@@ -2920,7 +2920,7 @@ const TUTORIAL_VODS = {
   'rolling-paper:owner': '213794035', 'rolling-paper:viewer': '213794037', 'tamagotchi:owner': '215037893',
   'home:owner': '213794041', 'activity:owner': '213794043', 'intro:owner': '213794045', 'content:owner': '213794047',
   'video-library:owner': '213794049', 'memories:owner': '213794051', 'comment-up:owner': '213794053',
-  'qna:owner': '215280965', 'qna:viewer': '215280957', 'upbo:owner': '215345005',
+  'qna:owner': '215280965', 'qna:viewer': '215280957', 'upbo:owner': '215630525',
 };
 function fanpageTabTutorialVideo(page, tabKey, title) {
   const ownerEditing = page.isOwner === true && editUiAllowed(page);
