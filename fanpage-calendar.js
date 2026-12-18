@@ -240,9 +240,10 @@ function weeklyScheduleRegion(rect, region) {
 
 function setWeeklySchedulePercentRect(element, rect) {
   element.style.left = `${rect.x / WEEKLY_SCHEDULE_LAYOUT.width * 100}%`;
-  element.style.top = `${rect.y / WEEKLY_SCHEDULE_LAYOUT.height * 100}%`;
+  //  2026-12-19: 세로 위치·높이도 틀 폭(cqw) 기준. 모바일은 틀 안에 요일 목록이 아래로 붙어 틀 높이가 커지므로 %로 하면 사진이 길게 늘어난다
+  element.style.top = `${rect.y / WEEKLY_SCHEDULE_LAYOUT.width * 100}cqw`;
   element.style.width = `${rect.w / WEEKLY_SCHEDULE_LAYOUT.width * 100}%`;
-  element.style.height = `${rect.h / WEEKLY_SCHEDULE_LAYOUT.height * 100}%`;
+  element.style.height = `${rect.h / WEEKLY_SCHEDULE_LAYOUT.width * 100}cqw`;
 }
 
 function setWeeklyScheduleArrowPosition(element, x, layout = WEEKLY_TEMPLATES.default.layout) {
