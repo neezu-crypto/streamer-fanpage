@@ -5204,9 +5204,16 @@ function renderStreamerStockPrice(page) {
       chart.replaceChildren();
     });
 
-    get(ref(marketDb, `sparklines/${stock.id}`)).then((snapshot) => {
+    // 데이터 절감(2026-12-20): 미니차트는 주식시장 정적 파일(1분마다 갱신)에서 받고, 없을 때만 RTDB를 읽는다.
+    // 종목별 작은 파일(수백 바이트). 404는 미니차트가 없는 종목, 받지 못했을 때만 RTDB를 읽는다.
+    fetch(`https://storage.googleapis.com/soop-stock-market-fanpage-public/stock-market/v1/spark/${encodeURIComponent(stock.id)}.json?m=${Math.floor(Date.now() / 30000)}`)
+      .then((response) => (response.status === 404 ? { sp: [] } : response.ok ? response.json() : null))
+      .catch(() => null)
+      .then((data) => (data && Array.isArray(data.sp)
+        ? data.sp
+        : get(ref(marketDb, `sparklines/${stock.id}`)).then((snapshot) => snapshot.val())))
+      .then((saved) => {
       if (requestId !== stockPriceSparklineRequest) return;
-      const saved = snapshot.val();
       history = Array.isArray(saved)
         ? saved.map(Number).filter((item) => Number.isFinite(item) && item > 0).slice(-20)
         : [];
