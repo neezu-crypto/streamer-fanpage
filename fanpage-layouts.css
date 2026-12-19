@@ -187,6 +187,8 @@ body.fanpage-home-kawaii-active .avatar { border-color: #eadfeb; background: lin
 .startup-progress { height: 5px; margin: 21px 0 0; background: #ffffffa8; }
 .startup-progress span { background: linear-gradient(90deg, #ee86aa, #b8a6ed, #8fa9e8); }
 .startup-card .button-primary { border-color: #ee86aa; background: #ee86aa; color: #fff; }
+.startup-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.startup-actions .button:not(.button-primary) { border-color: #ee86aa; background: #fff; color: #c2577f; }
 .startup-mascot { position: relative; width: 100%; align-self: end; margin-bottom: -12px; }
 .startup-mascot img { display: block; width: 100%; height: auto; transition: opacity .18s ease, transform .24s ease; }
 .startup-mascot-wink { position: absolute; inset: 0; opacity: 0; }

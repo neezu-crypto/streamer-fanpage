@@ -6301,6 +6301,7 @@ async function runSearch() {
     }
   } catch (error) { hint.textContent = error.message || '검색에 실패했어요.'; }
 }
+let startupVerifyStreamer = null;
 function showStartupError(error) {
   const isStreamerNotFound = error && (
     error.code === 'functions/not-found'
@@ -6319,6 +6320,10 @@ function showStartupError(error) {
     : error && error.message ? error.message : '연결 상태를 확인한 뒤 다시 시도해 주세요.';
   $('retryButton').textContent = isStreamerNotFound ? '스트리머 검색으로 이동' : '다시 불러오기';
   $('retryButton').classList.remove('hidden');
+  // 2026-12-19 홍보글 링크(#/p/아이디)로 들어온 스트리머가 바로 인증을 시작할 수 있게 한다. 열리지 않은 페이지(notOpen)일 때만.
+  startupVerifyStreamer = notOpen && error.details.streamer ? error.details.streamer : null;
+  $('startupVerifyButton').classList.toggle('hidden', !startupVerifyStreamer);
+  $('retryButton').classList.toggle('button-primary', !startupVerifyStreamer);
 }
 function revealFanpageShell() {
   $('startupCover').classList.add('hidden');
@@ -6329,6 +6334,8 @@ async function loadApp() {
   $('startupCover').classList.remove('is-error');
   $('startupCover').classList.remove('is-not-found');
   $('retryButton').classList.add('hidden');
+  $('retryButton').classList.add('button-primary');
+  $('startupVerifyButton').classList.add('hidden');
   $('retryButton').textContent = '다시 불러오기';
   $('startupTitle').textContent = '페이지를 준비하고 있어요';
   $('startupMessage').textContent = '로그인 상태와 인증된 스트리머 정보를 확인하고 있습니다.';
@@ -6494,6 +6501,11 @@ async function loadApp() {
     }
   } catch (error) { showStartupError(error); }
 }
+$('startupVerifyButton').addEventListener('click', () => {
+  const s = startupVerifyStreamer;
+  if (!s) return;
+  openStreamerVerifyFor({ unverified: true, streamer: { nickname: s.nickname || '', soopId: s.soopId || s.id || routeId(), id: s.id || s.soopId || routeId(), avatarUrl: s.avatarUrl || '' } });
+});
 $('retryButton').addEventListener('click', () => {
   if ($('startupCover').classList.contains('is-not-found')) {
     history.replaceState(null, '', `${location.pathname}${location.search}#/`);
