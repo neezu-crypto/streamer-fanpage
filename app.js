@@ -5554,7 +5554,7 @@ function renderVodSection(page) {
     const refreshPrompt = createStreamerEditVerificationPrompt(page, '방송 다시보기 목록');
     if (refreshPrompt) actions.append(refreshPrompt);
   }
-  actions.append(analytics);
+  // 2026-12-19 고점체크 종료: 시청자 분석 링크는 더 이상 붙이지 않는다.
   heading.append(actions);
 
   if (!vods.items.length && !page.isOwner) {
