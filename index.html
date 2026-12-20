@@ -190,7 +190,11 @@
         <div><p class="eyebrow">STREAMER VERIFICATION</p><h2>스트리머 인증</h2></div>
         <button class="button profile-settings-close" id="closeStreamerVerification" type="button" aria-label="스트리머 인증 창 닫기">×</button>
       </div>
-      <p>스트리머 닉네임이나 SOOP 아이디로 검색해 본인을 선택하세요. 신청은 서버에서 확인하며, 승인 후 본인 팬페이지로 자동 연결됩니다.</p>
+      <p id="verificationIntro">스트리머 닉네임이나 SOOP 아이디로 검색해 본인을 선택하세요. 신청은 서버에서 확인하며, 승인 후 본인 팬페이지로 자동 연결됩니다.</p>
+      <div id="verificationSoopLogin" hidden style="margin:14px 0 6px;">
+        <button class="button button-primary" id="startSoopVerification" type="button" style="width:100%;min-height:52px;font-size:17px;font-weight:700;">SOOP 로그인으로 인증</button>
+        <p id="soopVerificationStatus" role="status" aria-live="polite" style="margin:8px 0 0;font-size:13px;text-align:center;"></p>
+      </div>
       <div id="verificationSearchStep">
         <label for="verificationSearchInput">스트리머 검색</label>
         <input id="verificationSearchInput" type="search" maxlength="40" placeholder="닉네임 또는 SOOP 아이디 (2자 이상)" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="verificationSearchResults" aria-autocomplete="list">
@@ -218,7 +222,7 @@
         <p id="verificationNoteStatus" role="status"></p>
         <button class="button" id="renewVerificationCode" type="button">새 코드 발급 (이전 코드 무효화)</button>
       </div>
-      <div class="account-dialog-actions verification-actions">
+      <div class="account-dialog-actions verification-actions" id="verificationActions">
         <button class="button" id="checkStreamerVerification" type="button">승인 여부 확인</button>
         <button class="button button-primary" id="submitStreamerVerification" type="submit" disabled>인증 신청</button>
       </div>
@@ -318,7 +322,7 @@
     </section>
   </dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js?v=20261220-stockspark"></script>
+  <script type="module" src="app.js?v=20261220-soopverify4"></script>
   <script type="module" src="fanpage-snow.js?v=20261120-fog5"></script>
   <script type="module" src="https://neezu-crypto.github.io/streamer-game-series-shop/game-series-emotes.js?game=streamerFanPage&amp;v=20261212-fan-stickers"></script>
 </body>

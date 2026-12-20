@@ -6696,6 +6696,92 @@ $('openStreamerVerification').addEventListener('click', () => {
   showFanPageModal($('streamerVerifyDialog'));
 });
 $('closeStreamerVerification').addEventListener('click', () => $('streamerVerifyDialog').close());
+//  SOOP 로그인 본인 확인(2026-12-20). 공용 설정 soopVerifyConfig(관리센터 스위치)가 켜져 있을 때만 버튼을 보인다.
+//  설정은 인증 창을 처음 열 때 한 번만 읽는다. 최종 허용·판정은 서버(startSoopVerification·confirmSoopVerification)가 한다.
+const callStartSoopVerification = authenticatedCallable('startSoopVerification');
+let soopVerifyConfigPromise = null;
+let soopVerifyPopup = null;
+function setSoopVerifyStatus(text) { $('soopVerificationStatus').textContent = text || ''; }
+function refreshSoopVerifyOption() {
+  if (!soopVerifyConfigPromise) {
+    soopVerifyConfigPromise = get(ref(db, 'soopVerifyConfig')).then((snap) => snap.val() || {}).catch(() => ({}));
+  }
+  soopVerifyConfigPromise.then((config) => {
+    const visible = config.enabled === true && !!config.clientId && (config.adminOnly === false || isAdminUser);
+    $('verificationSoopLogin').hidden = !visible;
+    //  SOOP 로그인이 켜지면 쪽지 인증은 쓰지 않는다(2026-12-20) — 버튼 하나만 보인다.
+    setNoteVerificationVisible(!visible);
+  });
+}
+const NOTE_PARTS = ['verificationIntro', 'verificationSearchStep', 'verificationStatus', 'verificationActions'];
+function setNoteVerificationVisible(show) {
+  NOTE_PARTS.forEach((id) => { const el = $(id); if (el) el.style.display = show ? '' : 'none'; });
+  //  선택·직접 입력·쪽지 코드 칸은 기존 흐름이 hidden으로 관리하므로 접을 때만 가린다.
+  ['verificationSelected', 'verificationManualFields', 'verificationNote'].forEach((id) => { const el = $(id); if (el) el.style.display = show ? '' : 'none'; });
+}
+new MutationObserver(() => { if ($('streamerVerifyDialog').open) refreshSoopVerifyOption(); })
+  .observe($('streamerVerifyDialog'), { attributes: true, attributeFilter: ['open'] });
+function handleSoopVerifyResult(payload) {
+  if (!payload || payload.type !== 'soop-verify-result' || !payload.result) return;
+  try { localStorage.removeItem('soopVerifyResult'); } catch (_) {}
+  const result = payload.result;
+  $('startSoopVerification').disabled = false;
+  if (!result.ok) { setSoopVerifyStatus(result.message || 'SOOP 로그인 인증을 마치지 못했어요. 다시 시도해 주세요.'); return; }
+  if (result.action === 'held') {
+    setSoopVerifyStatus('확인 완료 · 관리자 승인을 기다려요.');
+    return;
+  }
+  setSoopVerifyStatus(result.action === 'switch-approved' ? '확인 완료 · 기존 계정으로 전환해요…' : '인증 완료!');
+  //  승인 뒤 처리(계정 전환 토큰·본인 팬페이지 연결)는 기존 확인 흐름을 그대로 쓴다.
+  submitOrCheckStreamerVerification(true);
+}
+window.addEventListener('message', (event) => {
+  if (event.origin !== location.origin) return;
+  handleSoopVerifyResult(event.data);
+});
+window.addEventListener('storage', (event) => {
+  if (event.key !== 'soopVerifyResult' || !event.newValue) return;
+  try { handleSoopVerifyResult(JSON.parse(event.newValue)); } catch (_) {}
+});
+//  같은 탭으로 돌아온 경우(팝업 차단): 남아 있는 결과를 한 번 처리한다.
+try {
+  const leftover = JSON.parse(localStorage.getItem('soopVerifyResult') || 'null');
+  if (leftover && Date.now() - Number(leftover.at || 0) < 10 * 60 * 1000) {
+    setTimeout(() => { showFanPageModal($('streamerVerifyDialog')); handleSoopVerifyResult(leftover); }, 1500);
+  } else if (leftover) localStorage.removeItem('soopVerifyResult');
+} catch (_) {}
+//  스트리머 인증은 Google·카카오 대신 쓰는 계정 보호 수단이라 익명 계정에서도 시작할 수 있다(기존 쪽지 인증과 같음).
+$('startSoopVerification').addEventListener('click', () => {
+  const button = $('startSoopVerification');
+  button.disabled = true;
+  setSoopVerifyStatus('SOOP 로그인 창을 여는 중…');
+  //  팝업은 클릭 직후 열어야 차단되지 않는다. 주소는 서버 응답 뒤에 넣는다.
+  const width = 520, height = 760;
+  const left = Math.max(0, Math.round((window.screenX || 0) + ((window.outerWidth || width) - width) / 2));
+  const top = Math.max(0, Math.round((window.screenY || 0) + ((window.outerHeight || height) - height) / 2));
+  soopVerifyPopup = window.open('', 'soopVerify', `width=${width},height=${height},left=${left},top=${top}`);
+  callStartSoopVerification({ service: 'fanpage' }).then((res) => {
+    const data = res.data || {};
+    if (data.action === 'already-verified') {
+      if (soopVerifyPopup && !soopVerifyPopup.closed) soopVerifyPopup.close();
+      button.disabled = false;
+      setSoopVerifyStatus('이미 인증된 계정이에요.');
+      submitOrCheckStreamerVerification(true);
+      return;
+    }
+    try { localStorage.setItem('soopVerifyPending', JSON.stringify({ state: data.state, returnUrl: location.pathname + location.search + location.hash, at: Date.now() })); } catch (_) {}
+    if (soopVerifyPopup && !soopVerifyPopup.closed) {
+      soopVerifyPopup.location.href = data.authUrl;
+      setSoopVerifyStatus('열린 창에서 로그인해 주세요.');
+    } else {
+      location.href = data.authUrl;
+    }
+  }).catch((error) => {
+    if (soopVerifyPopup && !soopVerifyPopup.closed) soopVerifyPopup.close();
+    button.disabled = false;
+    setSoopVerifyStatus(error?.message || 'SOOP 로그인 인증을 시작하지 못했어요. 잠시 후 다시 시도해 주세요.');
+  });
+});
 $('checkStreamerVerification').addEventListener('click', () => submitOrCheckStreamerVerification(true));
 $('renewVerificationCode').addEventListener('click', () => submitOrCheckStreamerVerification(false, true));
 $('streamerVerificationForm').addEventListener('submit', (event) => {
