@@ -347,7 +347,9 @@
     /* 연동 점검 기록: 단계 이름·숫자·오류 코드만 모아 10초마다 보낸다(시청자 정보·토큰은 넣지 않음). 관리자가 실제 테스트 때 본다. */
     const diagQueue = [];
     const diagLog = (event, detail) => { if (diagQueue.length < 40) diagQueue.push({ event, at: Date.now(), ...(detail ? { detail } : {}) }); };
-    setInterval(() => { if (!diagQueue.length) return; call('diag', { entries: diagQueue.splice(0, 20) }).catch(() => {}); }, 10000);
+    //  2026-12-22 폐기·잘못된 주소(PERMISSION_DENIED)면 모든 호출을 멈춘다(폐기된 주소가 20초마다 서버를 두드리던 문제).
+    let keyRevoked = false;
+    const diagTimer = setInterval(() => { if (keyRevoked || !diagQueue.length) return; call('diag', { entries: diagQueue.splice(0, 20) }).catch(() => {}); }, 10000);
     let groups = [];
     function useGroup(id) {
       const g = groups.find((x) => x.id === id) || groups[0];
@@ -392,6 +394,13 @@
       } catch (error) { diagLog('donation-error', { status: String(error.status || '') }); showStatus(error.message, true); setTimeout(() => showStatus(''), 8000); }
     }
     function onFail(error) {
+      if (error && error.status === 'PERMISSION_DENIED') {
+        keyRevoked = true; clearInterval(diagTimer); clearTimeout(retryTimer); clearTimeout(refreshTimer);
+        try { sdk && sdk.disconnect && sdk.disconnect(); } catch (_) {}
+        sdk = null;
+        showStatus('이 방송 화면 주소는 폐기됐어요. 팬페이지에서 새 주소를 받아 OBS에 다시 넣어 주세요.', true);
+        return;
+      }
       const ended = error && error.status === 'FAILED_PRECONDITION';
       diagLog(ended ? 'connection-ended' : 'connection-error', { status: String(error && error.status || ''), err: String(error && error.sdkCode || '') });
       showStatus(error && error.message || '연결 중 문제가 생겼어요.', true);
@@ -401,6 +410,7 @@
       retryLater(ended ? 5 * 60 * 1000 : 30 * 1000);
     }
     async function start() {
+      if (keyRevoked) return;
       try {
         showStatus('룰렛 설정을 불러오는 중…');
         const cfg = await loadConfig();
