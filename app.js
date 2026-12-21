@@ -926,8 +926,24 @@ async function logout() {
 }
 
 function routeId() {
-  const match = location.hash.match(/^#\/p\/([a-z0-9_]{2,20})$/i);
+  const match = location.hash.match(/^#\/p\/([a-z0-9_]{2,20})(?:\/[a-z-]{2,24})?$/i);
   return match ? decodeURIComponent(match[1]).toLowerCase() : '';
+}
+//  2026-12-22 탭 바로가기: #/p/<아이디>/<탭>은 그 팬페이지의 탭을, #/me/<탭>은 누른 사람 본인(인증 스트리머) 팬페이지의 탭을 연다.
+//  #/me는 로그인 전이면 로그인 창을 띄우고, 로그인·인증 뒤 본인 페이지가 열릴 때 그 탭으로 이어간다(이 탭 세션에만 기억).
+const DEEP_TAB_KEY = 'fanpageDeepTab.v1';
+function routeTab() {
+  const match = location.hash.match(/^#\/(?:p\/[a-z0-9_]{2,20}|me)\/([a-z-]{2,24})$/i);
+  return match ? match[1].toLowerCase() : '';
+}
+function isMeRoute() { return /^#\/me(?:\/[a-z-]{2,24})?$/i.test(location.hash); }
+function rememberDeepTab(tab) { try { if (tab) sessionStorage.setItem(DEEP_TAB_KEY, tab); } catch { /* 무시 */ } }
+function takeDeepTab(page) {
+  const fromHash = routeTab();
+  //  한 번 열고 나면 주소에서 탭을 지운다(다시 그릴 때 사용자가 고른 탭을 덮어쓰지 않게).
+  if (fromHash) { const id = routeId(); if (id) history.replaceState(null, '', `#/p/${encodeURIComponent(id)}`); try { sessionStorage.removeItem(DEEP_TAB_KEY); } catch { /* 무시 */ } return fromHash; }
+  if (!page || page.isStreamerOwner !== true) return '';
+  try { const tab = sessionStorage.getItem(DEEP_TAB_KEY) || ''; sessionStorage.removeItem(DEEP_TAB_KEY); return tab; } catch { return ''; }
 }
 function waitForAuthRestore() {
   return new Promise((resolve, reject) => {
@@ -3214,7 +3230,8 @@ function renderFanPage(page, options = {}) {
   const view = $('fanPageView');
   const streamerIdForTabs = String(page.streamer.id || '').trim().toLowerCase();
   const previousTabStreamerId = view.dataset.fanpageTabStreamerId || '';
-  const preferredTab = previousTabStreamerId === streamerIdForTabs ? view.dataset.fanpageActiveTab : 'home';
+  const deepTab = takeDeepTab(page);
+  const preferredTab = deepTab || (previousTabStreamerId === streamerIdForTabs ? view.dataset.fanpageActiveTab : 'home');
   view.dataset.fanpageTabStreamerId = streamerIdForTabs;
   view.classList.remove('has-top-banner', 'has-bottom-banner', 'fanpage-layout-1', 'fanpage-layout-2', 'fanpage-layout-3', 'fanpage-layout-4', 'fanpage-layout-5');
   view.classList.remove('has-account-top-banner');
@@ -6352,10 +6369,13 @@ async function loadApp() {
   $('startupMessage').textContent = '로그인 상태와 인증된 스트리머 정보를 확인하고 있습니다.';
   try {
     let requestedId = routeId();
+    const meRoute = isMeRoute();
+    const meTab = routeTab(); // #/me/<탭>·#/p/<아이디>/<탭> 모두: 본인 페이지로 옮겨 가도 탭은 이어 간다
+    if (meRoute) { rememberDeepTab(meTab); history.replaceState(null, '', '#/'); requestedId = ''; }
     //  인증 스트리머 계정은 서버 확인을 기다리지 않고 바로 본인 팬페이지로 연결한다(서버가 뒤에서 다시 확인).
     const ownHint = readOwnStreamerHint();
     if (ownHint && ownHint !== requestedId) {
-      history.replaceState(null, '', `#/p/${encodeURIComponent(ownHint)}`);
+      history.replaceState(null, '', `#/p/${encodeURIComponent(ownHint)}${meTab ? `/${meTab}` : ''}`);
       requestedId = ownHint;
     }
     const authReady = ensureAuthReady();
@@ -6401,7 +6421,7 @@ async function loadApp() {
       result = (await callBootstrap({ streamerId: requestedId })).data;
     }
     if (result.redirectTo && result.redirectTo !== requestedId) {
-      history.replaceState(null, '', `#/p/${encodeURIComponent(result.redirectTo)}`);
+      history.replaceState(null, '', `#/p/${encodeURIComponent(result.redirectTo)}${meTab ? `/${meTab}` : ''}`);
       requestedId = result.redirectTo;
       result = (await callBootstrap({ streamerId: requestedId })).data;
     }
@@ -6439,6 +6459,8 @@ async function loadApp() {
         $('clearSearch').classList.toggle('hidden', !$('searchInput').value);
       };
       $('clearSearch').onclick = () => { $('searchInput').value = ''; runSearch(); $('searchInput').focus(); };
+      //  #/me 바로가기인데 본인 팬페이지가 없으면(로그인 전·미인증) 로그인 창으로 이어 준다.
+      if (meRoute && !result.verifiedStreamer) window.setTimeout(() => showFanPageModal($('loginChoiceDialog')), 300);
     } else {
       const page = result.page;
       const freshCopy = publicPageCopy(page);
@@ -6460,7 +6482,7 @@ async function loadApp() {
           const authenticated = (await callBootstrap({ streamerId: requestedId, ownershipOnly: true })).data;
           if (!user.isAnonymous) syncOwnStreamerHint(authenticated);
           if (authenticated.redirectTo && authenticated.redirectTo !== requestedId) {
-            history.replaceState(null, '', `#/p/${encodeURIComponent(authenticated.redirectTo)}`);
+            history.replaceState(null, '', `#/p/${encodeURIComponent(authenticated.redirectTo)}${meTab ? `/${meTab}` : ''}`);
             void loadApp();
             return;
           }
