@@ -1,0 +1,13 @@
+{
+  "v": 1,
+  "games": [
+    { "id": "stockMarket", "title": "스트리머 주식시장", "summary": "스트리머가 종목이 되는 모의 주식 거래소. 시세를 보고 사고팔아 보세요.", "url": "https://neezu-crypto.github.io/soop-stock-market/", "thumb": "assets/games/stockMarket.webp", "tags": ["모의투자", "실시간"], "servicePauseId": "" },
+    { "id": "lifeGame", "title": "스트리머 인생게임", "summary": "스트리머 이름으로 0세부터 100세까지, 세 갈래 선택으로 인생을 살아 봐요.", "url": "https://neezu-crypto.github.io/streamer-life-game/", "thumb": "assets/games/lifeGame.webp", "tags": ["인생 시뮬", "선택지"], "servicePauseId": "lifeGame" },
+    { "id": "onyuVn", "title": "당신이 여기에 온 이유", "summary": "고등학교 3년, 같은 반 두 사람의 이야기를 그린 힐링 비주얼 노벨.", "url": "https://neezu-crypto.github.io/onyu-vn/", "thumb": "assets/games/onyuVn.webp", "tags": ["비주얼 노벨", "약 90분"], "servicePauseId": "onyuVn" },
+    { "id": "bettingMarket", "title": "스트리머 배팅시장", "summary": "스트리머들의 승부를 예측하고 배당금과 랭킹에 도전해요.", "url": "https://neezu-crypto.github.io/StreamBet-Market/", "thumb": "assets/games/bettingMarket.webp", "tags": ["예측", "랭킹"], "servicePauseId": "bettingMarket" },
+    { "id": "jurumable", "title": "스트리머 주루마블", "summary": "주사위 한 번, 벌칙 한 칸. 방송에서 함께 하는 파티 보드게임.", "url": "https://neezu-crypto.github.io/streamer-jurumable/", "thumb": "assets/games/jurumable.webp", "tags": ["보드게임", "방송용"], "servicePauseId": "streamerJurumable" },
+    { "id": "gallery", "title": "스트리머 갤러리", "summary": "팬들이 그린 스트리머 그림을 모아 보고 직접 올려요.", "url": "https://neezu-crypto.github.io/streamer-gallery/", "thumb": "assets/games/gallery.webp", "tags": ["팬아트", "커뮤니티"], "servicePauseId": "" },
+    { "id": "messenger", "title": "스트리머 메신저", "summary": "방송 밖에서도 스트리머 채팅방에서 편하게 이야기해요.", "url": "https://neezu-crypto.github.io/streamer-messenger/", "thumb": "assets/games/messenger.webp", "tags": ["채팅", "커뮤니티"], "servicePauseId": "streamerMessenger" },
+    { "id": "seriesShop", "title": "게임 시리즈 상점", "summary": "시리즈 게임에서 쓰는 스티커와 꾸미기 아이템을 모았어요.", "url": "https://neezu-crypto.github.io/streamer-game-series-shop/", "thumb": "assets/games/seriesShop.webp", "tags": ["스티커", "상점"], "servicePauseId": "" }
+  ]
+}
