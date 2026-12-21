@@ -3470,7 +3470,7 @@ function renderFanPage(page, options = {}) {
     }
   }
   //  게임 탭(2026-12-21): 시리즈 게임 목록. 모든 팬페이지에 항상 맨 끝(관리자 시험 탭 앞)에 둔다.
-  tabDefinitions.push({ key: 'games', label: '게임', eyebrow: 'STREAMER GAMES', title: '스트리머 게임 시리즈', description: '스트리머와 팬이 함께 즐기는 게임을 모았어요.' });
+  tabDefinitions.push({ key: 'games', label: '시리즈', eyebrow: 'STREAMER GAMES', title: '스트리머 게임 시리즈', description: '스트리머와 팬이 함께 즐기는 게임을 모았어요.' });
   //  닉네임 핀볼(2026-12-14): 관리자 시험용. 숲 답변·정식 공개 전까지 관리자에게만 보인다.
   if (isAdminUser === true) tabDefinitions.push({ key: 'pinball', label: '🧪 준비 중', eyebrow: 'COMING SOON · ADMIN', title: '준비 중인 기능', description: '공개 전 기능을 관리자만 먼저 시험하는 곳이에요. 일반 사용자에게는 보이지 않아요.' }); // 2026-12-15: 핀볼 탭 → '준비 중' 묶음(관리자 전용), 공개 전 기능을 여기서 시험
   const tabDefinition = (key) => tabDefinitions.find((tab) => tab.key === key);
