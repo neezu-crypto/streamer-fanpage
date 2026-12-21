@@ -944,6 +944,7 @@ function renderUpboRouletteSettings(page, state) {
     ['칸·확률 정하기', ' — 위플랩 공개 룰렛을 가져오거나 직접 적고 저장해요(③·④).'],
     ['방송 켜고 숲 연결', ' — ①에서 팝업 동의. 24시간마다 끝나니 방송 때마다 다시 연동해요.'],
     ['OBS에 넣기', ' — ②에서 주소를 받으면 바로 복사돼요. 브라우저 소스 URL에 붙여 넣고 크기는 그대로 두세요. 후원이 없을 땐 투명해요.'],
+    ['내 소리 듣기', " — 룰렛 소리는 방송 화면에서 나요. 내가 안 들리면 OBS에서 브라우저 소스 → 오디오 고급 속성 → 모니터링을 '모니터링과 출력'으로 바꿔요."],
     ['다른 룰렛은 끄기', ' — 위플랩 룰렛과 같이 켜면 결과가 달라져요. 위플랩 알림·TTS는 그대로 써도 돼요.'],
     ['업보 정리', " — 당첨 업보는 업보 현황 '대기'에 자동으로 쌓여요. 해낸 업보는 완료를 눌러요."],
   ].forEach(([b, t]) => { const li = document.createElement('li'); li.append(Object.assign(document.createElement('b'), { textContent: b }), t); guideList.append(li); });
@@ -1217,6 +1218,7 @@ function renderUpboSoopCard(page, state) {
     const label = document.createElement('p'); label.className = 'upbo-soop-text';
     label.textContent = d.hasOverlay ? 'OBS 브라우저 소스에 넣은 주소를 그대로 쓰면 돼요. 크기는 기본값 그대로 두세요.' : '주소를 받으면 바로 복사돼요. OBS 브라우저 소스 URL에 붙여 넣어 주세요.';
     overlay.append(label);
+    overlay.append(Object.assign(document.createElement('small'), { className: 'upbo-soop-sound-tip', textContent: "🔊 소리가 나한테 안 들리면: OBS 오디오 고급 속성 → 이 브라우저 소스 모니터링을 '모니터링과 출력'으로" }));
     if (soop.overlayUrl) {
       //  2026-12-14 주소 원문은 화면에 그리지 않는다(방송 화면 노출 방지). 받자마자 복사하고, 실패하면 복사 버튼만 둔다.
       const done = Object.assign(document.createElement('strong'), { className: 'upbo-soop-copied', textContent: soop.overlayCopied ? '✅ 복사 완료 · OBS 브라우저 소스 URL에 붙여 넣어 주세요' : '주소를 받았어요. 아래 버튼으로 복사해 주세요.' });

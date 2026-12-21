@@ -3024,3 +3024,4 @@ html.tg-care-fs-lock :has(.tg-care.is-pseudo-fs){transform:none!important;filter
 .upbo-board { --upbo-board-gap: 32px; }
 @media (min-width: 901px) { .upbo-board { --upbo-board-gap: 40px; } }
 @media (max-width: 900px) { .upbo-board { --upbo-board-gap: 18px; } }
+#upboSection .upbo-soop-sound-tip{display:block;font-size:12px;line-height:1.5;opacity:.8;overflow-wrap:anywhere}
