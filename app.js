@@ -1,4 +1,4 @@
-import { createPetRoamer } from './fanpage-pet-roamer.js?v=20261222-adopt1';
+import { createPetRoamer } from './fanpage-pet-roamer.js?v=20261222-adopt2';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-app.js';
 import { initializeAppCheck, ReCaptchaEnterpriseProvider, getToken as getAppCheckToken } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-app-check.js';
 import { getAuth, signInAnonymously, onAuthStateChanged, signInWithPopup, signInWithCustomToken, linkWithPopup, signOut, GoogleAuthProvider } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-auth.js';
@@ -428,6 +428,7 @@ function isModalOpenTrigger(button) {
   return false;
 }
 function playButtonPressSound(button, { calendarDoublePress = false } = {}) {
+  if (button.matches('.ac-go')) return; // 분양 연출의 '돌보러 가기'는 연출이 닫기 소리를 직접 낸다(겹침 방지)
   if (isCatPawCloseButton(button)) {
     playUiSound(catPawCloseAudio, 0, 0.05);
   } else if (calendarDoublePress || isModalOpenTrigger(button)) {
@@ -2917,7 +2918,7 @@ function renderTamagotchiSection(page) {
     // ?tgpreview=1: 관리자 전용 미리보기(메모리 DB, 운영 저장 없음)
     const preview = isAdminUser === true && new URLSearchParams(location.search).get('tgpreview') === '1';
     Promise.all([
-      import('./tamagotchi-care-view.js?v=20261222-adopt1'),
+      import('./tamagotchi-care-view.js?v=20261222-adopt2'),
       preview ? import('./tamagotchi-care-preview.js?v=20261202-starter').then((m) => m.createCarePreview(page)) : null,
     ]).then(([{ mountCareView }, mock]) => {
       if (currentPage?.streamer.id !== page.streamer.id) return;

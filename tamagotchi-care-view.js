@@ -2,7 +2,7 @@
 // 설계: docs/다마고치_3C_팬페이지_돌봄_화면_설계.md
 export const SHOP_BASE = 'https://neezu-crypto.github.io/streamer-game-series-shop/';
 export const SHOP_V = '?v=20261202-ribbon1';
-const CELEBRATION_V = '?v=20261222-adopt1';
+const CELEBRATION_V = '?v=20261222-adopt2';
 export const SEND_EVERY_MS = 6000; // 서버 전송 간격(화면은 예측값으로 바로 반응)
 const REFRESH_MS = 60000; // 다른 팬이 돌본 결과 반영
 const BLOCK_DIM_MS = 10000;
