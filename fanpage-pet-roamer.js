@@ -161,7 +161,7 @@ function createWalker({ pet, index, createMongsil, care: careOptions, onHide, on
     makeRoom(); if (well()) api.play?.('기쁨', { hop: !calm, seconds: 1 });
     watchLeaving(true); keepOpen();
     try {
-      const { createPetCare } = await import('./fanpage-pet-care.js?v=20261222-ring1');
+      const { createPetCare } = await import('./fanpage-pet-care.js?v=20261222-adopt1');
       if (stopped) return;
       care ||= createPetCare({ host, pet, petApi: api, calm, ...careOptions(pet, closeCare), onHide, onActivity: keepOpen, onLayout: () => { if (open) makeRoom(); } });
       if (!open) { care.close(); return; }

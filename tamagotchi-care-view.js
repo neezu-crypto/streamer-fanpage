@@ -2,6 +2,7 @@
 // 설계: docs/다마고치_3C_팬페이지_돌봄_화면_설계.md
 export const SHOP_BASE = 'https://neezu-crypto.github.io/streamer-game-series-shop/';
 export const SHOP_V = '?v=20261202-ribbon1';
+const CELEBRATION_V = '?v=20261222-adopt1';
 export const SEND_EVERY_MS = 6000; // 서버 전송 간격(화면은 예측값으로 바로 반응)
 const REFRESH_MS = 60000; // 다른 팬이 돌본 결과 반영
 const BLOCK_DIM_MS = 10000;
@@ -219,14 +220,48 @@ export function mountCareView(container, {
         if (res.status !== 'adopted') throw new Error('맞이한 결과를 확인하지 못했어요. 다시 눌러 주세요.');
         try { sessionStorage.removeItem(STARTER_KEY); } catch (_) { /* 무시 */ }
         msg.textContent = '함께하게 됐어요!';
-        await start();
+        await celebrate(color, input.value);
       } catch (error) {
         busy = false; buttons.forEach((b) => { b.disabled = false; }); input.disabled = false; sync();
         msg.textContent = (error && error.message) || '맞이하지 못했어요. 다시 시도해 주세요.';
       }
     });
-    form.append(row, input, go, msg); sync();
+    form.append(row, input, go, msg); sync(); void loadCelebration();
     return form;
+  }
+
+  // ---------- 분양 축하 연출 ----------
+  // 연출이 화면을 덮는 동안 뒤에서 돌봄 화면을 준비하고, 끝나면 펫이 자기 방 자리로 내려앉는다.
+  let celebrating = false;
+  const loadCelebration = () => import(`${SHOP_BASE}tamagotchi-celebration.js${CELEBRATION_V}`).then((m) => { m.prepareAdoptCelebration(); return m; }).catch(() => null);
+  // 방이 다 보이지 않으면 가운데로 옮긴다. 자체 스크롤이 있는 디자인(4·5)은 그 안에서만 움직인다.
+  function centerStage() {
+    const scrolls = (n) => n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(n).overflowY);
+    let box = refs.stage.parentElement; while (box && box !== document.body && !scrolls(box)) box = box.parentElement;
+    const inner = box && box !== document.body ? box : null; const view = inner ? inner.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
+    const r = refs.stage.getBoundingClientRect();
+    if (r.top < view.top + 70 || r.bottom > view.bottom) (inner || window).scrollBy({ top: (r.top + r.bottom - view.top - view.bottom) / 2, behavior: 'instant' });
+    const p = refs.pet.getBoundingClientRect(); return p.top >= 0 && p.bottom <= window.innerHeight && p.left >= 0 && p.right <= window.innerWidth;
+  }
+  async function celebrate(color, rawName) {
+    const fx = await Promise.race([loadCelebration(), new Promise((done) => setTimeout(done, 2500, null))]);
+    if (!fx || destroyed) { await start(); return; }
+    const name = String(rawName || '').replace(/\s+/g, ' ').trim().slice(0, 12) || '몽실이';
+    celebrating = true; let ready = null;
+    fx.playAdoptCelebration({
+      createMongsil: mods.createMongsil, color, name, reduced, sound: fx.celebrationSound(mods.createSound()),
+      landing: async () => {
+        await Promise.race([ready, new Promise((done) => setTimeout(done, 2500))]);
+        return !destroyed && refs.pet?.isConnected && centerStage() ? refs.pet : null;
+      },
+      onClose: () => {
+        celebrating = false; if (destroyed || !refs.pet?.isConnected) return;
+        petApi?.play?.('기쁨', { seconds: 1.6 }); say('여기가 내 방이에요!');
+        refs.stage.tabIndex = -1; refs.stage.focus({ preventScroll: true });
+        setTimeout(() => { if (!destroyed) showFirstGuide(); }, 3000);
+      },
+    });
+    ready = start(); await ready;
   }
 
   function empty(text, withShopLink, { showPet = false, setup = false } = {}) {
@@ -289,19 +324,20 @@ export function mountCareView(container, {
   const GUIDE_KEY = 'streamerFanPage.tamagotchi.careGuide.v1';
   function showFirstGuide() {
     try { if (localStorage.getItem(GUIDE_KEY)) return; } catch { return; }
-    if (!refs.stage || refs.stage.querySelector('.tg-first-guide')) return;
+    if (!refs.stage || root.querySelector('.tg-first-guide')) return;
     const card = el('div', 'tg-first-guide'); card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', '돌봄 안내');
     const title = el('strong', 'tg-first-guide-title', '이렇게 돌봐 주세요');
     const steps = el('ol', 'tg-first-guide-steps');
     [
-      '아래 도구 중 하나를 눌러 골라요.',
-      '펫을 누르거나 펫 위에서 문질러 줘요. 도구마다 방법이 달라서, 고르면 말풍선으로 알려 줘요.',
-      '돌볼수록 아래 동그란 상태 표시가 채워져요. 같은 도구를 다시 누르면 선택이 풀려요.',
+      '아래에서 도구를 골라요.',
+      '펫을 누르거나 문질러요. 방법은 말풍선이 알려 줘요.',
+      '돌볼수록 동그란 상태 표시가 채워져요.',
     ].forEach((text) => steps.append(el('li', '', text)));
     const ok = el('button', 'button button-primary tg-first-guide-ok', '알겠어요'); ok.type = 'button';
     ok.addEventListener('click', () => { try { localStorage.setItem(GUIDE_KEY, '1'); } catch { /* 무시 */ } card.remove(); });
     card.append(title, steps, ok);
-    refs.stage.append(card);
+    //  모바일은 무대가 작아 펫을 가리므로 무대 바로 아래에 둔다.
+    if (window.matchMedia('(max-width: 560px)').matches) { card.classList.add('is-below'); refs.stage.after(card); } else refs.stage.append(card);
     ok.focus({ preventScroll: true });
   }
 
@@ -714,7 +750,7 @@ export function mountCareView(container, {
       sound = mods.createSound(); renderSoundBtn();
       refs.sound.addEventListener('click', () => { sound.setEnabled(!sound.enabled()); renderSoundBtn(); });
       await choose(pets[0]);
-      showFirstGuide();
+      if (!celebrating) showFirstGuide(); // 분양 직후에는 연출이 끝난 뒤에 보여 준다
       refreshTimer = setInterval(refresh, REFRESH_MS);
       document.addEventListener('visibilitychange', onVisibility); window.addEventListener('pagehide', onPageHide);
       window.addEventListener('resize', onResize);

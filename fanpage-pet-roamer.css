@@ -48,3 +48,6 @@
 @media (prefers-reduced-motion:reduce){.fanpage-pet-tool,.fanpage-pet-gain{animation:none}.fanpage-pet-hit{transition:none}}
 .fanpage-pet-recall{display:block;margin:14px auto 0}
 @media print{.fanpage-pet{display:none}}
+/* 다른 탭으로 옮겨 펫이 나타날 때: 아래에서 폴짝 올라온다 */
+@media (prefers-reduced-motion:no-preference){.fanpage-pet:not([hidden]) .fanpage-pet-hit{animation:fanpage-pet-enter .55s cubic-bezier(.3,1.5,.5,1)}}
+@keyframes fanpage-pet-enter{from{translate:0 130%;opacity:0}40%{opacity:1}}

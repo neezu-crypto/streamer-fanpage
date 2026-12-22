@@ -1,7 +1,7 @@
 // 돌아다니는 펫 둘레에 펼쳐지는 돌봄 버튼(2026-12-22). 펫을 처음 눌렀을 때만 받는다.
 // 횟수 제한·묶음 전송은 다마고치 탭(tamagotchi-care-view.js)의 코드를 그대로 쓰고, 판정은 서버(Care)가 한다.
 // 호출: 펼칠 때 상태 1번(1분 안에 다시 펼치면 생략), 돌본 내용은 6초씩 모아 1번.
-import { ALLOWED, BAND_MID, BLOCK_TEXT, CARE_HINT, REASON_TEXT, SEND_EVERY_MS, SHOP_BASE, SHOP_V, STAT_EMOJI, STAT_ORDER, createQueue, createRateMirror } from './tamagotchi-care-view.js?v=20261222-ring1';
+import { ALLOWED, BAND_MID, BLOCK_TEXT, CARE_HINT, REASON_TEXT, SEND_EVERY_MS, SHOP_BASE, SHOP_V, STAT_EMOJI, STAT_ORDER, createQueue, createRateMirror } from './tamagotchi-care-view.js?v=20261222-adopt1';
 
 const ORDER = ['pet', 'feed', 'groom', 'gem', 'play', 'bath', 'nap', 'talk', 'sing', 'dance', 'cheer']; // 산책은 걸은 거리가 필요해 다마고치 탭에서만
 const MAX_TOOLS = 5;
