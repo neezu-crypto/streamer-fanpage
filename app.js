@@ -1,3 +1,4 @@
+import { createPetRoamer } from './fanpage-pet-roamer.js?v=20261222-roam1';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-app.js';
 import { initializeAppCheck, ReCaptchaEnterpriseProvider, getToken as getAppCheckToken } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-app-check.js';
 import { getAuth, signInAnonymously, onAuthStateChanged, signInWithPopup, signInWithCustomToken, linkWithPopup, signOut, GoogleAuthProvider } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-auth.js';
@@ -183,6 +184,16 @@ const callTamagotchiShop = authenticatedCallable('streamerFanPageTamagotchiShop'
 const callTamagotchiCare = authenticatedCallable('streamerFanPageTamagotchiCare');
 const callTamagotchiOverlay = authenticatedCallable('streamerFanPageTamagotchiOverlay');
 let currentTamagotchiCare = null;
+//  돌아다니는 펫(2026-12-22): 분양받은 펫이 있으면 다마고치 탭 밖에서 페이지를 돌아다닌다.
+const petRoamer = createPetRoamer({
+  openCare: () => {
+    const view = $('fanPageView'); const section = $('tamagotchiSection');
+    if (view._binder?.reveal(section)) return; // 디자인 4는 자체 스크롤로 넘긴다
+    view._selectFanPageTab?.('tamagotchi', false, { fromUser: true });
+    requestAnimationFrame(() => section?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }));
+  },
+  toast: (message) => showToast(message),
+});
 const callRollingPaper = authenticatedCallable('streamerFanPageRollingPaper');
 const callQna = authenticatedCallable('streamerFanPageQna');
 const callVodPage = authenticatedCallable('streamerFanPageVodPage');
@@ -1727,7 +1738,7 @@ function setVisibleView(page) {
   const pageName = page ? `${page.streamer.nickname} 팬페이지` : '스트리머 팬페이지';
   $('brandTitle').textContent = pageName;
   document.title = pageName;
-  if (page) renderFanPage(page);
+  if (page) { renderFanPage(page); petRoamer.show(page.streamer.id); } else petRoamer.hide();
 }
 bindFanpageUpbo({ upboStates, uiCan, createStreamerEditVerificationPrompt, callUpbo, showToast, showFanPageModal, createProfileLinkEditor, callUpboSoop, $, live: { get isAdminUser() { return isAdminUser; }, get currentPage() { return currentPage; } } });
 
@@ -2909,7 +2920,18 @@ function renderTamagotchiSection(page) {
       currentTamagotchiCare?.destroy();
       if (mock) section.prepend(mock.panel(() => currentTamagotchiCare?.reload()));
       currentTamagotchiCare = mountCareView(careHost, {
-        page, callShop: mock ? mock.callShop : callTamagotchiShop, callCare: mock ? mock.callCare : callTamagotchiCare, isAdmin: isAdminUser === true,
+        page, isAdmin: isAdminUser === true,
+        //  분양·돌봄 응답을 돌아다니는 펫도 이어받는다(추가 호출 없음). 관리자 목록에는 테스트 펫이 섞이므로 넘기지 않는다.
+        callShop: mock ? mock.callShop : async (data) => {
+          const result = await callTamagotchiShop(data);
+          if (data.action === 'pets' && !isAdminUser) petRoamer.onPets(data.streamerId, result.data?.pets);
+          return result;
+        },
+        callCare: mock ? mock.callCare : async (data) => {
+          const result = await callTamagotchiCare(data);
+          petRoamer.onCare(data.streamerId, data.petId, result.data);
+          return result;
+        },
         canManage: canApply, hasAccount: () => hasRecognizedFanpageAccount(),
         openLogin: () => showFanPageModal($('loginChoiceDialog')),
         openApplication: null,
@@ -3750,6 +3772,7 @@ function renderFanPage(page, options = {}) {
     closeTutorialVideo();
     // 다마고치 탭에서는 모바일 떠 있는 버튼을 작게 줄여 아래쪽 줄에 모은다(fanpage-mobile-actions.css).
     document.body.classList.toggle('fanpage-tamagotchi-tab', tabKey === 'tamagotchi');
+    petRoamer.setHome(tabKey === 'tamagotchi');
     //  모바일은 모든 디자인에서 탭 바가 한 줄 가로 스크롤이므로 선택한 탭이 항상 보이도록 가운데로 맞춘다.
     if (tabNav.scrollWidth > tabNav.clientWidth + 1) {
       const activeButton = tabButtons.get(tabKey);
