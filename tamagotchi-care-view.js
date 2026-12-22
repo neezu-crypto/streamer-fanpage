@@ -1,13 +1,14 @@
 // 팬페이지 다마고치 탭: 돌봄 화면(3-C). 펫·도구·소리·무대 배치는 상점 모듈을 그대로 불러 쓰고, 스탯은 서버(Care)가 계산한다.
 // 설계: docs/다마고치_3C_팬페이지_돌봄_화면_설계.md
 export const SHOP_BASE = 'https://neezu-crypto.github.io/streamer-game-series-shop/';
-const SHOP_V = '?v=20261202-ribbon1';
+export const SHOP_V = '?v=20261202-ribbon1';
 export const SEND_EVERY_MS = 6000; // 서버 전송 간격(화면은 예측값으로 바로 반응)
 const REFRESH_MS = 60000; // 다른 팬이 돌본 결과 반영
 const BLOCK_DIM_MS = 10000;
-const STAT_ORDER = [['full', '배부름'], ['mood', '기분'], ['clean', '청결'], ['fatigue', '피로'], ['health', '건강']];
+export const STAT_ORDER = [['full', '배부름'], ['mood', '기분'], ['clean', '청결'], ['fatigue', '피로'], ['health', '건강']];
 // 스탯 이모지(링 가운데). 링은 '좋은 정도'로 찬다 → 피로는 쉴수록(피로가 낮을수록) 꽉 찬다
-const STAT_EMOJI = { full: '🍚', mood: '😊', clean: '🫧', fatigue: '💤', health: '❤️' };
+export const STAT_EMOJI = { full: '🍚', mood: '😊', clean: '🫧', fatigue: '💤', health: '❤️' };
+export const BAND_MID = { good: 80, mid: 45, bad: 15 };
 const BAND_WORD = { good: '좋음', mid: '보통', bad: '나쁨' };
 // 예측용 대략적인 효과(서버 EFFECTS와 같은 값, 보정은 응답으로)
 export const CARE_HINT = {
@@ -54,9 +55,9 @@ export function createRateMirror({ windowMs = 60000 + SEND_EVERY_MS } = {}) {
     },
   };
 }
-const ALLOWED = { sick: ['pet', 'feed', 'nap', 'talk'], down: ['pet'], hospital: ['pet', 'talk', 'cheer'] };
-const BLOCK_TEXT = { sick: '아파서 쉬어야 해요. 쓰다듬기·밥주기·낮잠·수다만 할 수 있어요.', down: '쓰러졌어요… 쓰다듬기만 할 수 있어요.', hospital: '입원 중이에요. 병문안(쓰다듬기·수다·응원)만 할 수 있어요.' };
-const REASON_TEXT = { full: '지금은 충분해요!', cooldown: '조금 쉬었다가 해 주세요.', daily: '오늘은 여기까지예요.', condition: '지금은 할 수 없어요.', 'not-learned': '아직 배우지 않은 재주예요.', 'too-fast': '조금 천천히 눌러 주세요.' };
+export const ALLOWED = { sick: ['pet', 'feed', 'nap', 'talk'], down: ['pet'], hospital: ['pet', 'talk', 'cheer'] };
+export const BLOCK_TEXT = { sick: '아파서 쉬어야 해요. 쓰다듬기·밥주기·낮잠·수다만 할 수 있어요.', down: '쓰러졌어요… 쓰다듬기만 할 수 있어요.', hospital: '입원 중이에요. 병문안(쓰다듬기·수다·응원)만 할 수 있어요.' };
+export const REASON_TEXT = { full: '지금은 충분해요!', cooldown: '조금 쉬었다가 해 주세요.', daily: '오늘은 여기까지예요.', condition: '지금은 할 수 없어요.', 'not-learned': '아직 배우지 않은 재주예요.', 'too-fast': '조금 천천히 눌러 주세요.' };
 // 훈련소(상점 다마고치 마을). 분양 때 배우는 기본 재주 4종은 서버 기록이 없을 때의 기본값
 export const TRAIN_URL = `${SHOP_BASE}tamagotchi-world.html#train`;
 const BASE_SKILLS = ['pet', 'feed', 'groom', 'gem'];
@@ -434,7 +435,6 @@ export function mountCareView(container, {
     }
   }
   // 관리자가 아니면 숫자가 없으므로 단계 가운데 값으로 그린다
-  const BAND_MID = { good: 80, mid: 45, bad: 15 };
   function serverValue(key) {
     const info = server?.stats?.[key]; if (!info) return 50;
     if (Number.isFinite(info.value)) return info.value;

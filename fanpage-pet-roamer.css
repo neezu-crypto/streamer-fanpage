@@ -1,6 +1,6 @@
 /* 팬페이지를 돌아다니는 다마고치 펫. 빠른 이동·감정표현(z 45·52)보다 아래, 본문보다 위. */
 .fanpage-pet{position:fixed;left:0;top:0;z-index:23;width:var(--pet-size);height:var(--pet-size);pointer-events:none;font-family:var(--font)}
-.fanpage-pet[hidden],.fanpage-pet-bubble[hidden]{display:none}
+.fanpage-pet[hidden]{display:none}
 .fanpage-pet-hit{position:absolute;inset:0;display:block;padding:0;border:0;border-radius:50%;background:none;cursor:grab;pointer-events:auto;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 .fanpage-pet-hit:focus-visible{outline:3px solid #f58cac;outline-offset:2px}
 .fanpage-pet.is-dragging .fanpage-pet-hit{cursor:grabbing}
@@ -8,11 +8,43 @@
 .fanpage-pet-shadow{position:absolute;left:18%;right:18%;bottom:1px;height:9%;border-radius:50%;background:#3a2f3f3d;pointer-events:none;transition:opacity .2s}
 .fanpage-pet.is-dragging .fanpage-pet-shadow{opacity:.4}
 .fanpage-pet.is-dragging .fanpage-pet-body{translate:0 -8px}
-.fanpage-pet-bubble{position:absolute;bottom:calc(100% + 6px);display:flex;align-items:center;gap:6px;width:max-content;max-width:calc(100vw - 16px);padding:7px 8px 7px 13px;border-radius:16px;background:#fffaf6;box-shadow:0 6px 20px #3a2f3f33;color:#4a3a44;pointer-events:auto}
-.fanpage-pet-bubble.is-below{top:calc(100% + 6px);bottom:auto}
-.fanpage-pet-bubble strong{overflow:hidden;max-width:110px;font-size:14px;text-overflow:ellipsis;white-space:nowrap}
-.fanpage-pet-bubble button{min-height:36px;padding:0 12px;border:0;border-radius:12px;background:#f3e9ee;color:#4a3a44;font:inherit;font-size:13px;white-space:nowrap;cursor:pointer}
-.fanpage-pet-bubble button:first-of-type{background:#f58cac;color:#3a1a26;font-weight:700}
-.fanpage-pet-bubble button:focus-visible{outline:2px solid #4a3a44;outline-offset:2px}
+.fanpage-pet.is-gliding{transition:transform .4s cubic-bezier(.3,.8,.3,1)}
+/* 펼친 동안은 빠른 이동·감정표현 버튼보다 위(대화창 1000보다는 아래) */
+.fanpage-pet.is-open{z-index:60}
+.fanpage-pet-hit{transition:scale .2s}
+.fanpage-pet.is-open .fanpage-pet-hit{scale:var(--open-scale)}
+/* 도구가 닿는 투명한 원. 도구를 든 동안만 포인터를 받아, 문지를 때 화면이 스크롤되지 않는다 */
+.fanpage-pet-stage{position:absolute;left:calc(50% - 70px);top:calc(50% - 70px);width:140px;height:140px;border-radius:50%;pointer-events:none}
+.fanpage-pet-stage.is-on{pointer-events:auto;cursor:none;touch-action:none;-webkit-user-select:none;user-select:none}
+.fanpage-pet-stage[hidden]{display:none}
+.fanpage-pet-stage .tg-steam{border-radius:50%}
+.fanpage-pet-cursor img{scale:.72}
+.tg-tool-cursor.fanpage-pet-cursor.is-flip img{scale:-.72 .72}
+.fanpage-pet-tool[aria-pressed=true]{border-color:#c9507a;background:#ffe3ea}
+.fanpage-pet-tool{position:absolute;left:calc(50% - 30px);top:calc(50% - 30px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:60px;height:60px;padding:0;border:2px solid #f3dbe3;border-radius:50%;background:#fffaf6;box-shadow:0 4px 12px #3a2f3f2e;color:#4a3a44;font:700 12px/1.1 var(--font);letter-spacing:-.5px;cursor:pointer;pointer-events:auto;transform:translate(var(--x),var(--y));animation:fanpage-pet-pop .22s cubic-bezier(.3,1.3,.5,1) backwards;-webkit-tap-highlight-color:transparent}
+.fanpage-pet-tool img{width:27px;height:27px;object-fit:contain;pointer-events:none}
+.fanpage-pet-tool i{height:27px;font-size:20px;font-style:normal;line-height:27px}
+.fanpage-pet-tool.is-more{background:#f6eff8}
+.fanpage-pet-tool:active{background:#ffe3ea}
+@media (hover:hover){.fanpage-pet-tool:hover{border-color:#f58cac}}
+.fanpage-pet-tool:focus-visible,.fanpage-pet-head button:focus-visible{outline:3px solid #c9507a;outline-offset:2px}
+@keyframes fanpage-pet-pop{from{opacity:0;transform:translate(0,0) scale(.4)}}
+.fanpage-pet-panel{position:absolute;left:50%;top:calc(50% + 68px);width:220px;box-sizing:border-box;padding:4px 10px 9px 12px;border-radius:16px;background:#fffaf6;box-shadow:0 6px 20px #3a2f3f33;color:#4a3a44;pointer-events:auto;transform:translateX(-50%)}
+.fanpage-pet-stats[hidden],.fanpage-pet-ring[hidden],.fanpage-pet-panel[hidden]{display:none}
+.fanpage-pet-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.fanpage-pet-head strong{flex:1;overflow:hidden;font-size:14px;text-overflow:ellipsis;white-space:nowrap}
+.fanpage-pet-head button{flex:none;min-height:32px;padding:0 6px;border:0;background:none;color:#7a6472;font:12px var(--font);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.fanpage-pet-head .fanpage-pet-mute{min-width:32px;font-size:15px;text-decoration:none}
+.fanpage-pet-panel .tg-bath-steps{position:static;inset:auto;display:flex;justify-content:center;margin:7px 0 0;transform:none}
+.fanpage-pet-panel .tg-bath-step{flex:1;justify-content:center;min-height:34px;padding:3px 4px;font-size:12px;white-space:nowrap}
+.fanpage-pet-panel .tg-bath-steps{gap:2px;padding:3px}
+.fanpage-pet-panel .tg-bath-steps[hidden],.fanpage-pet-mute[hidden]{display:none}
+.fanpage-pet-stats{display:flex;justify-content:space-between}
+.fanpage-pet-dial{--c:#4fb286;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:radial-gradient(closest-side,#fffaf6 76%,#0000 78%),conic-gradient(var(--c) calc(var(--p,50)*1%),#eadfe5 0);font-size:13px;line-height:1}
+.fanpage-pet-dial[data-level=mid]{--c:#e8a93c}.fanpage-pet-dial[data-level=bad]{--c:#e0566f}
+.fanpage-pet-note{margin:6px 0 0;font-size:12px;line-height:1.35;word-break:keep-all}
+.fanpage-pet-gain{position:absolute;left:50%;top:calc(50% + 40px);z-index:1;padding:3px 9px;border-radius:10px;background:#c9507a;color:#fff;font:700 12px/1.3 var(--font);white-space:nowrap;pointer-events:none;translate:-50% 0;animation:fanpage-pet-gain 1.3s ease-out both}
+@keyframes fanpage-pet-gain{0%{opacity:0;transform:translateY(8px)}18%{opacity:1}75%{opacity:1}100%{opacity:0;transform:translateY(-18px)}}
+@media (prefers-reduced-motion:reduce){.fanpage-pet-tool,.fanpage-pet-gain{animation:none}.fanpage-pet-hit{transition:none}}
 .fanpage-pet-recall{display:block;margin:14px auto 0}
 @media print{.fanpage-pet{display:none}}

@@ -12,12 +12,21 @@ const HIDE_KEY = 'fanpagePetHidden.v1';
 const CACHE_MS = 10 * 60 * 1000;
 const WALK_SPEED = 40; // px/초
 const REST_MS = [2500, 7000];
+const RING_REACH = 130; // 펫 중심에서 돌봄 버튼 바깥까지(fanpage-pet-care.js RING과 맞춘다)
+const PANEL_TOP = 68; // 펫 중심에서 상태 카드 위쪽까지(CSS와 맞춘다)
+const OPEN_SIZE = 132; // 펼쳤을 때 펫 폭(문지르기 쉽게 키운다)
+const PANEL_HEIGHT = 104; // 상태 카드의 기본 높이(글이 길면 실제 높이로 다시 맞춘다)
+const LEAVE_PX = 80; // 버튼·카드 바깥으로 마우스가 이만큼 벗어나면 접는다
+const LEAVE_MS = 600; // 잠깐 벗어났다 돌아오는 것은 봐준다
+const IDLE_MS = 8000; // 펫 관련 동작이 없을 때 접는 시간
+const PENDING_KEY = 'fanpagePetCarePending.v1'; // 로그인 뒤 이어 할 돌봄(10분)
 const STALE_SLEEP_MS = 6 * 60 * 60 * 1000; // 오래된 요약의 '자는 중'은 믿지 않는다
 const INTERACTIVE = 'h1,h2,h3,a,button,input,textarea,select,label,summary,iframe,video,[role="button"],[role="tab"],[contenteditable="true"]';
 
 const media = (query) => window.matchMedia(query).matches;
 const reduced = () => media('(prefers-reduced-motion: reduce)');
 const mobile = () => media('(max-width: 720px)');
+const petSize = () => (mobile() ? 64 : 92);
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const between = ([min, max]) => min + Math.random() * (max - min);
 
@@ -61,28 +70,23 @@ function loadPetModule() {
   return petModule;
 }
 
-function createWalker({ pet, index, createMongsil, onCare, onHide }) {
+function createWalker({ pet, index, createMongsil, care: careOptions, onHide, onOpen }) {
   const petName = pet.nickname || '다마고치';
   const host = document.createElement('div'); host.className = 'fanpage-pet';
   const button = document.createElement('button'); button.type = 'button'; button.className = 'fanpage-pet-hit';
-  button.setAttribute('aria-label', `${petName} 쓰다듬기`);
+  button.setAttribute('aria-label', `${petName} 돌보기`); button.setAttribute('aria-expanded', 'false');
   const shadow = document.createElement('span'); shadow.className = 'fanpage-pet-shadow';
   const body = document.createElement('span'); body.className = 'fanpage-pet-body';
-  button.append(shadow, body);
-  const bubble = document.createElement('div'); bubble.className = 'fanpage-pet-bubble'; bubble.hidden = true;
-  const title = document.createElement('strong'); title.textContent = petName;
-  const care = document.createElement('button'); care.type = 'button'; care.textContent = '돌보러 가기';
-  const hide = document.createElement('button'); hide.type = 'button'; hide.textContent = '숨기기'; hide.setAttribute('aria-label', `돌아다니는 펫 숨기기`);
-  bubble.append(title, care, hide);
-  host.append(bubble, button); document.body.append(host);
+  button.append(shadow, body); host.append(button); document.body.append(host);
 
   const calm = reduced();
   const api = createMongsil(body, { color: pet.color || 'cream', reduced: calm, wear: pet.wear || null });
   api.setLowPower?.(true);
 
   let size = 0; let x = 0; let y = 0; let facing = 1;
-  let target = null; let dragging = null; let away = false; let stopped = false;
-  let condition = 'ok'; let frame = 0; let last = 0; let restTimer = 0; let bubbleTimer = 0; let scrollTimer = 0;
+  let target = null; let dragging = null; let away = false; let stopped = false; let open = false; let care = null;
+  let condition = 'ok'; let resting = false; let moved = false; // moved: 방문자가 직접 옮긴 자리는 지킨다
+  let frame = 0; let last = 0; let restTimer = 0; let idleTimer = 0; let scrollTimer = 0; let glideTimer = 0;
 
   const bounds = () => {
     const top = Math.max(0, document.querySelector('.topbar')?.getBoundingClientRect().bottom || 0);
@@ -92,12 +96,27 @@ function createWalker({ pet, index, createMongsil, onCare, onHide }) {
     host.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
     body.style.transform = facing < 0 ? 'scaleX(-1)' : '';
   };
-  const canWalk = () => !stopped && !away && !document.hidden && !dragging && !calm && bubble.hidden && !api.isSleeping?.() && ['ok', 'low'].includes(condition);
+  // 짧게 미끄러지듯 옮긴다(동작 줄이기면 바로).
+  function glide(nextX, nextY) {
+    if (Math.hypot(nextX - x, nextY - y) < 1) return;
+    x = nextX; y = nextY;
+    if (!calm) { host.classList.add('is-gliding'); clearTimeout(glideTimer); glideTimer = setTimeout(() => host.classList.remove('is-gliding'), 450); }
+    place();
+  }
+  const well = () => !api.isSleeping?.() && ['ok', 'low'].includes(condition);
+  const canWalk = () => !stopped && !away && !document.hidden && !dragging && !calm && !open && well();
   // 쉬는 자리가 버튼·링크·제목을 덮는지(펫 자신은 빼고) 확인한다.
   const coversControl = (px, py) => [[0.5, 0.5], [0.2, 0.35], [0.8, 0.35], [0.2, 0.85], [0.8, 0.85]].some(([fx, fy]) => {
     const under = document.elementsFromPoint(px + size * fx, py + size * fy).find((node) => !node.closest('.fanpage-pet'));
     return !!under?.closest(INTERACTIVE);
   });
+  // 아프거나 자는 펫(동작 줄이기 포함)은 왼쪽 아래 구석에서 쉰다. 구석의 버튼을 덮으면 옆으로 한 칸씩 비킨다.
+  function goCorner() {
+    if (moved || open) return;
+    const b = bounds(); const first = 10 + index * (size + 6);
+    const spots = [0, 1, 2].map((step) => Math.min(b.maxX, first + step * (size + 6)));
+    glide(spots.find((spot) => !coversControl(spot, b.maxY)) ?? spots[0], b.maxY);
+  }
   function rest(ms = between(REST_MS)) {
     target = null; clearTimeout(restTimer); restTimer = 0;
     if (canWalk()) restTimer = setTimeout(() => { restTimer = 0; if (canWalk()) setOff(); }, ms);
@@ -127,66 +146,101 @@ function createWalker({ pet, index, createMongsil, onCare, onHide }) {
     frame = requestAnimationFrame(tick);
   }
   function halt() { target = null; clearTimeout(restTimer); restTimer = 0; if (frame) cancelAnimationFrame(frame); frame = 0; }
+  function settle(ms) { if (calm || !well()) goCorner(); else rest(ms); }
 
-  function openBubble() {
-    halt(); bubble.hidden = false;
-    const width = bubble.offsetWidth; const left = clamp(x + size / 2 - width / 2, 8, Math.max(8, document.documentElement.clientWidth - width - 8));
-    bubble.style.left = `${left - x}px`;
-    bubble.classList.toggle('is-below', y < bubble.offsetHeight + 12);
-    keepBubble();
+  // ---------- 돌봄 버튼 펼치기 ----------
+  // 버튼이 항상 같은 모양으로 펼쳐지도록, 화면 끝에 있으면 펫이 안쪽으로 조금 옮겨 온다.
+  function makeRoom() {
+    const b = bounds(); const half = size / 2; const side = RING_REACH - half + 6;
+    const below = PANEL_TOP - half + Math.max(PANEL_HEIGHT, host.querySelector('.fanpage-pet-panel')?.offsetHeight || 0);
+    glide(clamp(x, side, Math.max(side, b.maxX - side)), clamp(y, Math.min(b.minY + side, b.maxY), Math.max(b.minY, b.maxY - below)));
   }
-  function keepBubble() { clearTimeout(bubbleTimer); bubbleTimer = setTimeout(() => { if (bubble.contains(document.activeElement) || bubble.matches(':hover')) keepBubble(); else closeBubble(); }, 4500); }
-  function closeBubble() { clearTimeout(bubbleTimer); if (bubble.hidden) return; bubble.hidden = true; rest(1200); }
-  care.addEventListener('click', () => { closeBubble(); onCare(); });
-  hide.addEventListener('click', onHide);
-  host.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !bubble.hidden) { closeBubble(); button.focus(); } });
+  async function openCare(pendingKind = '') {
+    if (open || stopped) return;
+    open = true; halt(); onOpen(); facing = 1; place(); api.setLowPower?.(mobile()); host.classList.add('is-open'); button.setAttribute('aria-expanded', 'true');
+    makeRoom(); if (well()) api.play?.('기쁨', { hop: !calm, seconds: 1 });
+    watchLeaving(true); keepOpen();
+    try {
+      const { createPetCare } = await import('./fanpage-pet-care.js?v=20261222-ring1');
+      if (stopped) return;
+      care ||= createPetCare({ host, pet, petApi: api, calm, ...careOptions(pet, closeCare), onHide, onActivity: keepOpen, onLayout: () => { if (open) makeRoom(); } });
+      if (!open) { care.close(); return; }
+      await care.open(pendingKind);
+      if (open) makeRoom();
+    } catch (error) { console.warn('돌봄 버튼을 불러오지 못했어요:', error.message || error); closeCare(); }
+  }
+  function closeCare() {
+    if (!open) return;
+    open = false; api.setLowPower?.(true); clearTimeout(idleTimer); watchLeaving(false);
+    if (host.contains(document.activeElement) && document.activeElement !== button) button.focus({ preventScroll: true });
+    host.classList.remove('is-open'); button.setAttribute('aria-expanded', 'false'); care?.close(); settle(1200);
+  }
+  const onOutside = (event) => { if (!host.contains(event.target)) closeCare(); };
+  function keepOpen() {
+    clearTimeout(idleTimer);
+    if (open) idleTimer = setTimeout(() => { if (pressing) keepOpen(); else closeCare(); }, IDLE_MS); // 누르고 있는 동안은 접지 않는다
+  }
+  // 마우스가 버튼·카드 둘레에서 멀어지면 접는다(터치는 바깥 누르기·시간으로만). 한 번도 들어온 적 없는 마우스는 무시한다(키보드로 연 경우).
+  let pressing = false; let mouseInside = false; let leaveTimer = 0;
+  const stayInside = () => { mouseInside = true; clearTimeout(leaveTimer); leaveTimer = 0; };
+  const startLeaving = () => { if (mouseInside && !pressing && !leaveTimer) leaveTimer = setTimeout(() => { leaveTimer = 0; closeCare(); }, LEAVE_MS); };
+  function onMouse(event) {
+    if (event.pointerType !== 'mouse') return;
+    const cx = x + size / 2; const cy = y + size / 2;
+    const bottom = PANEL_TOP + Math.max(PANEL_HEIGHT, host.querySelector('.fanpage-pet-panel')?.offsetHeight || 0);
+    const dx = Math.max(0, Math.abs(event.clientX - cx) - RING_REACH);
+    const dy = Math.max(0, cy - RING_REACH - event.clientY, event.clientY - cy - bottom);
+    if (Math.hypot(dx, dy) <= LEAVE_PX) stayInside(); else startLeaving();
+  }
+  const onPress = (event) => { if (host.contains(event.target)) { pressing = true; keepOpen(); } };
+  const onRelease = () => { if (pressing) { pressing = false; keepOpen(); } };
+  function watchLeaving(on) {
+    const act = on ? 'addEventListener' : 'removeEventListener';
+    document[act]('pointerdown', onOutside, true);
+    window[act]('pointermove', onMouse, { passive: true }); document.documentElement[act]('mouseleave', startLeaving);
+    window[act]('pointerdown', onPress, true); window[act]('pointerup', onRelease, true); window[act]('pointercancel', onRelease, true); window[act]('blur', onRelease);
+    clearTimeout(leaveTimer); leaveTimer = 0; pressing = false; mouseInside = false;
+  }
+  host.addEventListener('keydown', (event) => { keepOpen(); if (event.key === 'Escape' && open) { closeCare(); button.focus(); } });
 
-  // 짧게 누르면 쓰다듬기, 끌면 옮기기. 이동·놓기는 window에서 pointerId로 받는다.
+  // 짧게 누르면 돌봄 버튼, 끌면 옮기기. 이동·놓기는 window에서 pointerId로 받는다.
   let skipClick = false;
   function onMove(event) {
     if (!dragging || event.pointerId !== dragging.id) return;
     const dx = event.clientX - dragging.sx; const dy = event.clientY - dragging.sy;
     if (!dragging.moved) {
       if (Math.hypot(dx, dy) < 6) return;
-      dragging.moved = true; bubble.hidden = true; host.classList.add('is-dragging'); api.hold?.('놀람', 60, { quiet: true });
+      dragging.moved = true; closeCare(); host.classList.remove('is-gliding'); host.classList.add('is-dragging'); if (well()) api.hold?.('놀람', 60, { quiet: true });
     }
     const b = bounds(); const nextX = clamp(dragging.ox + dx, 0, b.maxX);
     if (Math.abs(nextX - x) > 1) facing = nextX > x ? 1 : -1;
     x = nextX; y = clamp(dragging.oy + dy, b.minY, b.maxY); place();
   }
+  function dropPointer() { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp); }
   function onUp(event) {
     if (!dragging || event.pointerId !== dragging.id) return;
-    const moved = dragging.moved; dragging = null; host.classList.remove('is-dragging');
-    window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp);
-    if (moved) { skipClick = true; setTimeout(() => { skipClick = false; }, 0); api.play?.('놀기', { hop: !calm, seconds: 1.6 }); }
-    rest(moved ? REST_MS[1] : 1500);
+    const dragged = dragging.moved; dragging = null; host.classList.remove('is-dragging'); dropPointer();
+    if (dragged) { moved = true; skipClick = true; setTimeout(() => { skipClick = false; }, 0); if (well()) api.play?.('놀기', { hop: !calm, seconds: 1.6 }); }
+    rest(dragged ? REST_MS[1] : 1500);
   }
   button.addEventListener('pointerdown', (event) => {
     if (event.button !== 0 || dragging) return;
     halt(); dragging = { id: event.pointerId, sx: event.clientX, sy: event.clientY, ox: x, oy: y, moved: false };
     window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp); window.addEventListener('pointercancel', onUp);
   });
-  button.addEventListener('click', (event) => {
-    if (skipClick) return;
-    // 자는 펫·아픈 펫은 깨우거나 뛰게 하지 않고 말풍선만 연다. 서버에 돌봄으로 기록하지 않는다.
-    if (!api.isSleeping?.() && ['ok', 'low'].includes(condition)) {
-      api.play?.('쓰다듬 받음', { hop: !calm, seconds: 1.8 });
-      if (event.clientX || event.clientY) api.heartAt?.(event.clientX, event.clientY);
-    }
-    openBubble();
-  });
+  button.addEventListener('click', () => { if (skipClick) return; if (open) closeCare(); else void openCare(); });
 
   function layout() {
-    size = mobile() ? 64 : 92; host.style.setProperty('--pet-size', `${size}px`);
+    size = petSize(); host.style.setProperty('--pet-size', `${size}px`); host.style.setProperty('--open-scale', (OPEN_SIZE / size).toFixed(3));
     const b = bounds(); x = clamp(x, 0, b.maxX); y = clamp(y, b.minY, b.maxY); place();
   }
-  const onResize = () => { halt(); bubble.hidden = true; layout(); rest(800); };
+  const onResize = () => { halt(); layout(); if (open) makeRoom(); else settle(800); };
   // 스크롤이 멈췄을 때 버튼을 덮고 있으면 곧 비켜 준다.
   const onScroll = () => { clearTimeout(scrollTimer); scrollTimer = setTimeout(() => { if (!target && canWalk() && coversControl(x, y)) rest(300); }, 250); };
   const sync = () => {
     const quiet = away || document.hidden;
     host.hidden = away; api.setPaused?.(quiet);
-    if (quiet) { halt(); clearTimeout(bubbleTimer); bubble.hidden = true; } else if (!target && !restTimer) rest(1200);
+    if (quiet) { halt(); if (away) closeCare(); } else if (!open && !target && !restTimer) settle(1200);
   };
   addEventListener('resize', onResize); addEventListener('scroll', onScroll, { passive: true }); document.addEventListener('visibilitychange', sync);
 
@@ -195,25 +249,27 @@ function createWalker({ pet, index, createMongsil, onCare, onHide }) {
     const cond = next.condition === 'hospital' ? 'low' : next.condition || 'ok';
     if (cond !== condition) { condition = cond; api.setCondition?.(cond); }
     if (next.sleeping && !api.isSleeping?.()) { halt(); api.sleep?.(); } else if (!next.sleeping && api.isSleeping?.()) api.wakeUp?.();
+    const nowResting = calm || !well();
+    if (nowResting && !resting) { halt(); moved = false; goCorner(); }
+    resting = nowResting;
     if (!canWalk()) halt(); else if (!target && !restTimer) rest(1500);
   }
-  size = mobile() ? 64 : 92;
+  size = petSize();
   { const b = bounds(); x = b.maxX * clamp(0.72 - index * 0.28, 0, 1); y = b.maxY; }
-  layout(); update(pet);
+  layout(); update(pet); host.classList.remove('is-gliding');
   return {
-    petId: pet.petId, update,
+    petId: pet.petId, update, openCare, closeCare,
     setAway(on) { away = on; sync(); },
     destroy() {
-      stopped = true; halt(); clearTimeout(bubbleTimer); clearTimeout(scrollTimer);
+      stopped = true; halt(); [idleTimer, scrollTimer, glideTimer].forEach(clearTimeout); watchLeaving(false);
       removeEventListener('resize', onResize); removeEventListener('scroll', onScroll); document.removeEventListener('visibilitychange', sync);
-      window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp);
-      api.destroy?.(); host.remove();
+      dropPointer(); care?.destroy(); api.destroy?.(); host.remove();
     },
   };
 }
 
-// openCare: 다마고치 탭 열기, toast: 안내 문구
-export function createPetRoamer({ openCare, toast }) {
+// openCare: 다마고치 탭 열기, toast: 안내 문구, callCare: 돌봄 callable, hasAccount·openLogin: 로그인 확인·창
+export function createPetRoamer({ openCare, toast, callCare, hasAccount, openLogin }) {
   let streamerId = ''; let pets = []; let walkers = []; let home = false; let token = 0;
   const hidden = () => readStore(local, HIDE_KEY).off === true;
   function setHidden(off) { writeStore(local, HIDE_KEY, off ? { off: true } : {}); renderRecall(); void draw(); }
@@ -237,13 +293,36 @@ export function createPetRoamer({ openCare, toast }) {
     const { createMongsil } = await loadPetModule();
     if (my !== token) return;
     walkers = visible.map((pet, index) => createWalker({
-      pet, index, createMongsil, onCare: openCare,
+      pet, index, createMongsil, care: careOptions, onOpen: () => walkers.forEach((walker) => { if (walker.petId !== pet.petId) walker.closeCare(); }),
       onHide: () => { setHidden(true); toast('펫을 숨겼어요. 다마고치 탭에서 다시 부를 수 있어요.'); },
     }));
     walkers.forEach((walker) => walker.setAway(home));
+    resumePending();
+  }
+  // 펫 하나의 돌봄 연결: 응답은 돌아다니는 펫에도 바로 반영한다.
+  function careOptions(pet, closeCare) {
+    const id = streamerId;
+    return {
+      hasAccount,
+      call: async (payload) => (await callCare({ streamerId: id, ...payload })).data,
+      onResult: (data) => roamer.onCare(id, pet.petId, data),
+      onMore: () => { closeCare(); openCare(); },
+      needLogin: (kind) => {
+        try { sessionStorage.setItem(PENDING_KEY, JSON.stringify({ id, petId: pet.petId, kind, at: Date.now() })); } catch { /* 이어 하기만 안 됨 */ }
+        closeCare(); openLogin();
+      },
+    };
+  }
+  function resumePending() {
+    const pending = readStore(session, PENDING_KEY);
+    if (!pending.kind || pending.id !== streamerId || home || !hasAccount()) return;
+    const walker = walkers.find((item) => item.petId === pending.petId); if (!walker) return;
+    try { sessionStorage.removeItem(PENDING_KEY); } catch { /* 무시 */ }
+    if (Date.now() - pending.at < CACHE_MS) void walker.openCare(pending.kind);
   }
   const quietly = (promise) => promise.catch((error) => console.warn('돌아다니는 펫을 불러오지 못했어요:', error.message || error));
-  return {
+  const roamer = {
+    refreshAuth: resumePending,
     // 같은 페이지를 다시 그릴 때는 다시 읽지 않는다.
     show(nextId) {
       const id = String(nextId || '').toLowerCase();
@@ -272,4 +351,5 @@ export function createPetRoamer({ openCare, toast }) {
       void quietly(draw());
     },
   };
+  return roamer;
 }

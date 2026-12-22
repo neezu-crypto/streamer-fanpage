@@ -1,4 +1,4 @@
-import { createPetRoamer } from './fanpage-pet-roamer.js?v=20261222-roam1';
+import { createPetRoamer } from './fanpage-pet-roamer.js?v=20261222-ring1';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-app.js';
 import { initializeAppCheck, ReCaptchaEnterpriseProvider, getToken as getAppCheckToken } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-app-check.js';
 import { getAuth, signInAnonymously, onAuthStateChanged, signInWithPopup, signInWithCustomToken, linkWithPopup, signOut, GoogleAuthProvider } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-auth.js';
@@ -193,6 +193,9 @@ const petRoamer = createPetRoamer({
     requestAnimationFrame(() => section?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }));
   },
   toast: (message) => showToast(message),
+  callCare: (data) => callTamagotchiCare(data),
+  hasAccount: () => hasRecognizedFanpageAccount(),
+  openLogin: () => showFanPageModal($('loginChoiceDialog')),
 });
 const callRollingPaper = authenticatedCallable('streamerFanPageRollingPaper');
 const callQna = authenticatedCallable('streamerFanPageQna');
@@ -703,6 +706,7 @@ function renderAuthControls() {
   $('logoutButton').classList.toggle('hidden', !user || (user.isAnonymous && !kakaoLinked && !streamerVerified));
   updateDesignFeedbackEligibility();
   currentTamagotchiCare?.refreshAuth?.();
+  petRoamer.refreshAuth();
 }
 
 function hasRecognizedFanpageAccount(user = auth.currentUser) {
@@ -2913,7 +2917,7 @@ function renderTamagotchiSection(page) {
     // ?tgpreview=1: 관리자 전용 미리보기(메모리 DB, 운영 저장 없음)
     const preview = isAdminUser === true && new URLSearchParams(location.search).get('tgpreview') === '1';
     Promise.all([
-      import('./tamagotchi-care-view.js?v=20261218-free1'),
+      import('./tamagotchi-care-view.js?v=20261222-ring1'),
       preview ? import('./tamagotchi-care-preview.js?v=20261202-starter').then((m) => m.createCarePreview(page)) : null,
     ]).then(([{ mountCareView }, mock]) => {
       if (currentPage?.streamer.id !== page.streamer.id) return;
