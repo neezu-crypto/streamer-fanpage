@@ -29,7 +29,7 @@
   <link rel="preload" as="image" href="assets/fanpage-kawaii/cat-paw-close.svg" type="image/svg+xml">
   <link rel="preload" href="assets/fonts/GowunDodum-Regular.woff2?v=20261024-korean-fonts" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/Jua-Regular.woff2?v=20261024-korean-fonts" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css?v=20261222-adopt1">
+  <link rel="stylesheet" href="style.css?v=20261223-sooplogin3">
   <link rel="stylesheet" href="fanpage-layouts.css?v=20261219-startupverify">
   <link rel="stylesheet" href="fanpage-layout-binder.css?v=20261214-quicknav">
   <link rel="stylesheet" href="fanpage-layout-5.css?v=20261120-blanket5">
@@ -194,9 +194,19 @@
       </div>
       <p id="verificationIntro">스트리머 닉네임이나 SOOP 아이디로 검색해 본인을 선택하세요. 신청은 서버에서 확인하며, 승인 후 본인 팬페이지로 자동 연결됩니다.</p>
       <div id="verificationSoopLogin" hidden style="margin:14px 0 6px;">
-        <button class="button button-primary" id="startSoopVerification" type="button" style="width:100%;min-height:52px;font-size:17px;font-weight:700;">SOOP 로그인으로 인증</button>
-        <p id="soopVerificationStatus" role="status" aria-live="polite" style="margin:8px 0 0;font-size:13px;text-align:center;"></p>
+        <p style="margin:0 0 12px;">방송 중에 한 번 로그인하면 스트리머 인증과 후원 연동까지 끝나요.</p>
+        <label style="display:flex;gap:8px;align-items:flex-start;margin:0 0 6px;font-size:14px;"><input id="soopVerificationAgree" type="checkbox" style="flex:none;width:20px;height:20px;margin:1px 0 0;"><span>로그인·스트리머 인증·후원 연동에 동의해요</span></label>
+        <details style="margin:0 0 12px;font-size:13px;line-height:1.6;"><summary style="min-height:28px;cursor:pointer;">이용하는 정보와 보관 기간</summary><ul style="margin:4px 0 6px;padding-left:18px;">
+          <li>이용: SOOP 아이디·닉네임, 방송 중 여부, 별풍선 개수, 후원한 사람의 아이디·닉네임</li>
+          <li>목적: 로그인, 스트리머 인증, 후원 룰렛과 ‘당신이 여기에 온 이유’ 의상 선택</li>
+          <li>보관: 후원 연동은 마지막 갱신부터 14일, 인증 정보는 인증 해제·계정 삭제 때까지</li>
+        </ul><a href="privacy.html#soop-login" target="_blank" rel="noopener">개인정보 처리방침</a></details>
+        <button class="button button-primary" id="startSoopVerification" type="button" disabled style="width:100%;min-height:52px;font-size:17px;font-weight:700;">SOOP으로 로그인</button>
+        <p id="soopVerificationStatus" role="status" aria-live="polite" style="margin:8px 0 0;font-size:14px;text-align:center;"></p>
+        <button class="verification-manual-toggle" id="soopToNote" type="button" style="display:block;margin:12px auto 0;">방송 중이 아니면 쪽지로 인증</button>
       </div>
+      <p id="verificationNoteWhy" class="verification-note-why" role="status" hidden></p>
+      <button class="verification-manual-toggle" id="noteToSoop" type="button" hidden>방송 중이면 SOOP으로 인증</button>
       <div id="verificationSearchStep">
         <label for="verificationSearchInput">스트리머 검색</label>
         <input id="verificationSearchInput" type="search" maxlength="40" placeholder="닉네임 또는 SOOP 아이디 (2자 이상)" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="verificationSearchResults" aria-autocomplete="list">
@@ -324,7 +334,7 @@
     </section>
   </dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js?v=20261222-adopt2"></script>
+  <script type="module" src="app.js?v=20261223-sooplogin3"></script>
   <script type="module" src="fanpage-snow.js?v=20261120-fog5"></script>
   <script type="module" src="https://neezu-crypto.github.io/streamer-game-series-shop/game-series-emotes.js?game=streamerFanPage&amp;v=20261212-fan-stickers"></script>
 </body>

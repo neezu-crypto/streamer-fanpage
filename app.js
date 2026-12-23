@@ -15,7 +15,7 @@ import { renderBestStreamerCard } from './best-streamer-check.mjs?v=20261129-bes
 import { drainRollingPaperStickerMoveQueue } from './rolling-paper-sticker-moves.mjs?v=20261030-sticker-drag-queue';
 import { weeklyTemplate, isWeeklyTemplateId, isPremiumWeeklyTemplate, WEEKLY_TEMPLATES, WEEKLY_WIDTH, WEEKLY_HEIGHT } from './weekly-schedule-templates.mjs?v=20261112-lb1';
 import { bindFanpageCalendar, parseLocalDateKey, localDateKey, weeklyScheduleGraphicStateFor, renderCalendarSection, renderGallerySection, renderWeeklyScheduleDialog } from './fanpage-calendar.js?v=20261219-avatar1';
-import { bindFanpageUpbo, finishUpboSoopReturn, renderUpboSection, upboStateFor, loadUpboBoard } from './fanpage-upbo.js?v=20261221-sound1';
+import { bindFanpageUpbo, finishUpboSoopReturn, renderUpboSection, upboStateFor, loadUpboBoard } from './fanpage-upbo.js?v=20261223-sooplogin3';
 import { bindFanpageRollingPaper, renderRollingPaperSection, uploadIntroDeckGalleryImage, rollingPaperStateFor, loadRollingPaperTopics, refreshRollingPaperSection, rollingPaperStickerHiddenKey, cancelRollingPaperStickerMove, rollingPaperStickersAreHidden, rollingPaperHiddenStickerIds, saveRollingPaperHiddenStickerIds, loadRollingPaperStickers } from './fanpage-rolling-paper.js?v=20261214-split1';
 import { bindFanpageVideoPlayer, vodCommentState, renderVodCommentsContents, formatCommentDate, renderVodPlayerDialog, renderYouTubePlayerDialog, openVodPlayer, openYouTubePlayer, NO_BROADCAST_YOUTUBE_CHANNELS } from './fanpage-video-player.js?v=20261214-split1';
 import { bindFanpageVideoLibrary, renderVideoLibrarySection, videoLibraryStateFor, loadVideoLibrary } from './fanpage-video-library.js?v=20261214-split1';
@@ -1745,7 +1745,7 @@ function setVisibleView(page) {
   document.title = pageName;
   if (page) { renderFanPage(page); petRoamer.show(page.streamer.id); } else petRoamer.hide();
 }
-bindFanpageUpbo({ upboStates, uiCan, createStreamerEditVerificationPrompt, callUpbo, showToast, showFanPageModal, createProfileLinkEditor, callUpboSoop, $, live: { get isAdminUser() { return isAdminUser; }, get currentPage() { return currentPage; } } });
+bindFanpageUpbo({ upboStates, uiCan, createStreamerEditVerificationPrompt, callUpbo, showToast, showFanPageModal, createProfileLinkEditor, callUpboSoop, $, live: { get isAdminUser() { return isAdminUser; }, openSoopLogin: () => openSoopLogin(), soopLoginReady: () => refreshSoopVerifyOption(), get currentPage() { return currentPage; } } });
 
 // 칸 하나를 저장한 뒤 완성도 막대만 바꿔 끼운다(다 채우면 막대를 없앤다).
 function refreshProfileCompletion(page) {
@@ -1808,6 +1808,7 @@ function setProfileQuickEditText(target, page, field) {
 
 //  편집 아이콘 → 스트리머 인증(쪽지). 미인증 팬페이지면 그 스트리머를 미리 골라 둔다.
 function openStreamerVerifyFor(page) {
+  verifyNoteOnly = !!(page && page.unverified === true);
   showFanPageModal($('streamerVerifyDialog'));
   if (page && page.unverified === true && page.streamer) {
     try { selectVerifyStreamer({ nickname: page.streamer.nickname, soopId: page.streamer.soopId || page.streamer.id, avatarUrl: page.streamer.avatarUrl || '' }); } catch (error) { console.warn(error); }
@@ -6750,48 +6751,80 @@ $('openStreamerVerification').addEventListener('click', () => {
   showFanPageModal($('streamerVerifyDialog'));
 });
 $('closeStreamerVerification').addEventListener('click', () => $('streamerVerifyDialog').close());
-//  SOOP 로그인 본인 확인(2026-12-20). 공용 설정 soopVerifyConfig(관리센터 스위치)가 켜져 있을 때만 버튼을 보인다.
+//  SOOP 통합 로그인(2026-12-23): 로그인·스트리머 인증·후원 연동을 한 번에. 공용 설정 soopVerifyConfig(관리센터 스위치)가 켜져 있을 때만 버튼을 보인다.
 //  설정은 인증 창을 처음 열 때 한 번만 읽는다. 최종 허용·판정은 서버(startSoopVerification·confirmSoopVerification)가 한다.
 const callStartSoopVerification = authenticatedCallable('startSoopVerification');
 let soopVerifyConfigPromise = null;
 let soopVerifyPopup = null;
+let soopLoginVisible = false;
+let soopLoginStartUid = '';
+let soopLoginResultAt = 0;
 function setSoopVerifyStatus(text) { $('soopVerificationStatus').textContent = text || ''; }
+//  SOOP 로그인과 쪽지 인증은 한 화면에 하나씩만 보인다. 쪽지 신청이 진행 중이면 쪽지 화면을 먼저 보인다.
+let verifyNoteOnly = false;
+function showVerifyPart(available) {
+  const soopView = available && !verifyNoteOnly && $('verificationNote').hidden;
+  $('verificationSoopLogin').hidden = !soopView;
+  $('streamerVerificationForm').classList.toggle('soop-first', soopView);
+  $('noteToSoop').hidden = soopView || !available || !$('verificationNote').hidden;
+}
+function showVerifyNote() { verifyNoteOnly = true; showVerifyPart(soopLoginVisible); $('verificationSearchInput').focus(); }
 function refreshSoopVerifyOption() {
   if (!soopVerifyConfigPromise) {
     soopVerifyConfigPromise = get(ref(db, 'soopVerifyConfig')).then((snap) => snap.val() || {}).catch(() => ({}));
   }
-  soopVerifyConfigPromise.then((config) => {
+  return soopVerifyConfigPromise.then((config) => {
     const visible = config.enabled === true && !!config.clientId && (config.adminOnly === false || isAdminUser);
-    $('verificationSoopLogin').hidden = !visible;
-    //  SOOP 로그인이 켜지면 쪽지 인증은 쓰지 않는다(2026-12-20) — 버튼 하나만 보인다.
-    setNoteVerificationVisible(!visible);
+    showVerifyPart(visible);
+    soopLoginVisible = visible;
+    return visible;
   });
 }
-const NOTE_PARTS = ['verificationIntro', 'verificationSearchStep', 'verificationStatus', 'verificationActions'];
-function setNoteVerificationVisible(show) {
-  NOTE_PARTS.forEach((id) => { const el = $(id); if (el) el.style.display = show ? '' : 'none'; });
-  //  선택·직접 입력·쪽지 코드 칸은 기존 흐름이 hidden으로 관리하므로 접을 때만 가린다.
-  ['verificationSelected', 'verificationManualFields', 'verificationNote'].forEach((id) => { const el = $(id); if (el) el.style.display = show ? '' : 'none'; });
+$('soopVerificationAgree').addEventListener('change', (event) => { $('startSoopVerification').disabled = !event.target.checked; });
+for (const id of ['streamerVerifyDialog', 'loginChoiceDialog']) {
+  new MutationObserver(() => { if ($(id).open) { void refreshSoopVerifyOption(); } }).observe($(id), { attributes: true, attributeFilter: ['open'] });
 }
-new MutationObserver(() => { if ($('streamerVerifyDialog').open) refreshSoopVerifyOption(); })
-  .observe($('streamerVerifyDialog'), { attributes: true, attributeFilter: ['open'] });
-function handleSoopVerifyResult(payload) {
+function openSoopLogin() { if ($('loginChoiceDialog').open) $('loginChoiceDialog').close(); showFanPageModal($('streamerVerifyDialog')); }
+$('soopToNote').addEventListener('click', showVerifyNote);
+$('noteToSoop').addEventListener('click', () => { verifyNoteOnly = false; $('verificationNoteWhy').hidden = true; setSoopVerifyStatus(''); showVerifyPart(soopLoginVisible); });
+//  방송을 확인하지 못하면 안내 한 줄과 함께 쪽지 인증으로 바로 이어진다.
+const SOOP_NOTE_REASONS = ['not-live', 'sdk-timeout', 'sdk-error', 'sdk-load', 'soop-status-failed', 'soop-id-unavailable', 'not-configured', 'disabled'];
+function continueWithNote(reason) {
+  setSoopVerifyStatus('');
+  $('verificationNoteWhy').textContent = reason === 'not-live' ? '지금은 방송 중이 아니라서 쪽지로 인증할게요.' : '방송을 확인하지 못해서 쪽지로 인증할게요.';
+  $('verificationNoteWhy').hidden = false;
+  showVerifyNote();
+}
+$('streamerVerifyDialog').addEventListener('close', () => { verifyNoteOnly = false; $('verificationNoteWhy').hidden = true; });
+async function handleSoopVerifyResult(payload) {
   if (!payload || payload.type !== 'soop-verify-result' || !payload.result) return;
+  if (payload.at && payload.at === soopLoginResultAt) return; //  postMessage와 storage로 두 번 올 수 있다.
+  soopLoginResultAt = payload.at;
   try { localStorage.removeItem('soopVerifyResult'); } catch (_) {}
   const result = payload.result;
-  $('startSoopVerification').disabled = false;
-  if (!result.ok) { setSoopVerifyStatus(result.message || 'SOOP 로그인 인증을 마치지 못했어요. 다시 시도해 주세요.'); return; }
+  $('startSoopVerification').disabled = !$('soopVerificationAgree').checked;
+  if (!result.ok) {
+    if (SOOP_NOTE_REASONS.includes(result.reason)) { continueWithNote(result.reason); return; }
+    setSoopVerifyStatus(result.message || 'SOOP 로그인을 마치지 못했어요. 다시 시도해 주세요.');
+    return;
+  }
   if (result.action === 'held') {
     setSoopVerifyStatus('확인 완료 · 관리자 승인을 기다려요.');
     return;
   }
-  setSoopVerifyStatus(result.action === 'switch-approved' ? '확인 완료 · 기존 계정으로 전환해요…' : '인증 완료!');
-  //  승인 뒤 처리(계정 전환 토큰·본인 팬페이지 연결)는 기존 확인 흐름을 그대로 쓴다.
+  setSoopVerifyStatus(result.donation === 'linked' ? '로그인·인증·후원 연동을 마쳤어요!' : '로그인했어요. 후원 연동은 마치지 못해 나중에 다시 연동해 주세요.');
+  //  콜백 화면이 기존 스트리머 계정으로 바꿔 로그인했으면 이 화면의 로그인 상태가 따라 바뀔 때까지 기다린다.
+  if (result.switched && soopLoginStartUid) {
+    for (let i = 0; i < 40 && (!auth.currentUser || auth.currentUser.uid === soopLoginStartUid); i += 1) await new Promise((r) => setTimeout(r, 200));
+    if (!auth.currentUser || auth.currentUser.uid === soopLoginStartUid) { location.reload(); return; }
+  }
+  //  본인 팬페이지 연결은 기존 확인 흐름을 그대로 쓴다.
   submitOrCheckStreamerVerification(true);
 }
 window.addEventListener('message', (event) => {
   if (event.origin !== location.origin) return;
-  handleSoopVerifyResult(event.data);
+  if (event.data?.type === 'soop-login-before-switch') { event.source?.postMessage({ type: 'soop-login-switch-ready' }, location.origin); return; }
+  void handleSoopVerifyResult(event.data);
 });
 window.addEventListener('storage', (event) => {
   if (event.key !== 'soopVerifyResult' || !event.newValue) return;
@@ -6808,32 +6841,34 @@ try {
 $('startSoopVerification').addEventListener('click', () => {
   const button = $('startSoopVerification');
   button.disabled = true;
+  soopLoginStartUid = auth.currentUser?.uid || '';
   setSoopVerifyStatus('SOOP 로그인 창을 여는 중…');
   //  팝업은 클릭 직후 열어야 차단되지 않는다. 주소는 서버 응답 뒤에 넣는다.
   const width = 520, height = 760;
   const left = Math.max(0, Math.round((window.screenX || 0) + ((window.outerWidth || width) - width) / 2));
   const top = Math.max(0, Math.round((window.screenY || 0) + ((window.outerHeight || height) - height) / 2));
   soopVerifyPopup = window.open('', 'soopVerify', `width=${width},height=${height},left=${left},top=${top}`);
-  callStartSoopVerification({ service: 'fanpage' }).then((res) => {
+  callStartSoopVerification({ service: 'fanpage', agreed: $('soopVerificationAgree').checked }).then((res) => {
     const data = res.data || {};
-    if (data.action === 'already-verified') {
-      if (soopVerifyPopup && !soopVerifyPopup.closed) soopVerifyPopup.close();
-      button.disabled = false;
-      setSoopVerifyStatus('이미 인증된 계정이에요.');
-      submitOrCheckStreamerVerification(true);
-      return;
-    }
     try { localStorage.setItem('soopVerifyPending', JSON.stringify({ state: data.state, returnUrl: location.pathname + location.search + location.hash, at: Date.now() })); } catch (_) {}
     if (soopVerifyPopup && !soopVerifyPopup.closed) {
       soopVerifyPopup.location.href = data.authUrl;
       setSoopVerifyStatus('열린 창에서 로그인해 주세요.');
+      const popup = soopVerifyPopup;
+      const timer = setInterval(() => { //  로그인 창을 그냥 닫으면 버튼을 다시 켠다.
+        if (!popup.closed) return;
+        clearInterval(timer);
+        if ($('soopVerificationStatus').textContent !== '열린 창에서 로그인해 주세요.') return;
+        button.disabled = !$('soopVerificationAgree').checked;
+        setSoopVerifyStatus('');
+      }, 1000);
     } else {
       location.href = data.authUrl;
     }
   }).catch((error) => {
     if (soopVerifyPopup && !soopVerifyPopup.closed) soopVerifyPopup.close();
     button.disabled = false;
-    setSoopVerifyStatus(error?.message || 'SOOP 로그인 인증을 시작하지 못했어요. 잠시 후 다시 시도해 주세요.');
+    setSoopVerifyStatus(error?.message || 'SOOP 로그인을 시작하지 못했어요. 잠시 후 다시 시도해 주세요.');
   });
 });
 $('checkStreamerVerification').addEventListener('click', () => submitOrCheckStreamerVerification(true));

@@ -3027,3 +3027,6 @@ html.tg-care-fs-lock :has(.tg-care.is-pseudo-fs){transform:none!important;filter
 @media (min-width: 901px) { .upbo-board { --upbo-board-gap: 40px; } }
 @media (max-width: 900px) { .upbo-board { --upbo-board-gap: 18px; } }
 #upboSection .upbo-soop-sound-tip{display:block;font-size:12px;line-height:1.5;opacity:.8;overflow-wrap:anywhere}
+.verification-note-why { margin: 12px 0 4px; padding: 10px 12px; border-radius: 10px; border: 1px solid currentColor; font-size: 14px; font-weight: 600; }
+.verification-note-why[hidden] { display: none; }
+.verification-form.soop-first > :is(#verificationIntro, #verificationSearchStep, #verificationSelected, #verificationManualFields, #verificationStatus, #verificationActions) { display: none; }

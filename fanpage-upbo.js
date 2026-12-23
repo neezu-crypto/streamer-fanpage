@@ -1183,8 +1183,8 @@ function renderUpboSoopCard(page, state) {
   const soop = state.soop || (state.soop = { loading: false, loaded: false, data: null, busy: false });
   if (!soop.loaded && !soop.loading) {
     soop.loading = true;
-    callUpboSoop({ action: 'status', streamerId: sid })
-      .then((res) => { soop.data = res.data || null; })
+    Promise.all([callUpboSoop({ action: 'status', streamerId: sid }), Promise.resolve(app.soopLoginReady()).catch(() => false)])
+      .then(([res, seriesLogin]) => { soop.data = res.data || null; soop.seriesLogin = seriesLogin === true; if (soop.data && soop.seriesLogin) soop.data.sdkEnabled = true; })
       .catch(() => { soop.data = null; })
       .finally(() => { soop.loading = false; soop.loaded = true; refreshUpboSection(sid); });
   }
@@ -1198,15 +1198,15 @@ function renderUpboSoopCard(page, state) {
   else if (!d || !d.sdkEnabled) text.textContent = '숲 후원 연동 심사가 끝나면 여기서 방송을 연결할 수 있어요.';
   else if (d.connected) {
     const left = Math.max(0, Math.round((d.expiresAt - Date.now()) / 3600000));
-    pill.textContent = `● 연결됨 · ${left}시간 남음`; pill.classList.add('is-on');
-    text.textContent = '24시간마다 끝나요. 끝나면 여기서 다시 연동해 주세요.';
+    pill.textContent = d.series ? `● 연결됨 · ${Math.max(1, Math.ceil(left / 24))}일 남음` : `● 연결됨 · ${left}시간 남음`; pill.classList.add('is-on');
+    text.textContent = d.series ? '방송 화면이나 온이유 게임을 쓰면 14일로 다시 늘어나요. 해제하면 두 곳의 연동이 함께 끝나요.' : '24시간마다 끝나요. 끝나면 여기서 다시 연동해 주세요.';
     step1.box.classList.add('is-connected');
     if (page.isStreamerOwner === true || app.isAdminUser === true) actions.append(upboButton('연결 해제', 'upbo-small-button upbo-danger-button', () => upboSoopAction(page, state, 'disconnect')));
   } else {
-    const reasons = { expired: '연결 시간(24시간)이 끝났어요.', 'refresh-rejected': '숲에서 연결이 해제됐거나 만료됐어요.', revoked: '숲에서 연결이 해제됐어요.', disconnect: '연결을 해제했어요.', 'verification-revoked': '스트리머 인증이 해제돼 연결을 끝냈어요.' };
+    const reasons = { expired: d.series ? '14일 동안 쓰지 않아 연결이 끝났어요.' : '연결 시간(24시간)이 끝났어요.', 'refresh-rejected': '숲에서 연결이 해제됐거나 만료됐어요.', revoked: '숲에서 연결이 해제됐어요.', disconnect: '연결을 해제했어요.', 'verification-revoked': '스트리머 인증이 해제돼 연결을 끝냈어요.' };
     pill.textContent = d.ended ? '연결 끝남' : '연결 안 됨'; pill.classList.add('is-off');
-    text.textContent = d.ended ? `${reasons[d.endReason] || '연결이 끝났어요.'} 다시 연동하면 방송 화면 주소는 그대로 쓸 수 있어요.` : '방송을 연결하면 별풍선 후원으로 룰렛이 돌아가요. 연결은 24시간 동안 유지돼요.';
-    if (page.isStreamerOwner === true) actions.append(upboButton(d.ended ? '🔄 다시 연동하기' : '숲 방송 연결하기', 'upbo-small-button upbo-primary-button', () => startUpboSoopConsent(page, state)));
+    text.textContent = d.ended ? `${reasons[d.endReason] || '연결이 끝났어요.'} 다시 연동하면 방송 화면 주소는 그대로 쓸 수 있어요.` : soop.seriesLogin ? '방송 중에 SOOP으로 한 번 로그인하면 별풍선 후원으로 룰렛이 돌아가요. 연결은 마지막 갱신부터 14일 동안 유지돼요.' : '방송을 연결하면 별풍선 후원으로 룰렛이 돌아가요. 연결은 24시간 동안 유지돼요.';
+    if (page.isStreamerOwner === true) actions.append(upboButton(d.ended ? '🔄 다시 연동하기' : '숲 방송 연결하기', 'upbo-small-button upbo-primary-button', () => (soop.seriesLogin ? app.openSoopLogin() : startUpboSoopConsent(page, state))));
     else actions.append(Object.assign(document.createElement('small'), { textContent: '스트리머 본인 계정으로만 연결할 수 있어요.' }));
   }
   //  방송 화면(OBS) 주소: 키 원문은 발급 직후 이 화면 메모리에서만 보여 준다(서버엔 해시만). 새로 받으면 예전 주소는 멈춘다.
