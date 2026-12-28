@@ -363,6 +363,12 @@
       return cfg;
     }
     let sdk = null; let accessToken = ''; let refreshTimer = 0; let retryTimer = 0;
+    /* 방송이 꺼져 있는 동안에는 받아 둔 토큰(8시간)으로 SOOP에만 다시 접속해 보고, 우리 서버와 토큰 재발급은 부르지 않는다. */
+    let connectInfo = null; /* { clientId, until } — 화면 메모리에만 둔다 */
+    let waitingLive = false;
+    const errorCode = (error) => String((error && typeof error === 'object' ? error.sdkCode || error.code || error.type : error) || '');
+    const isOffline = (error) => /^(104|broadcast-not-started)$/.test(errorCode(error)) || /\(104\)|진행 ?중인 방송이 없|방송이 시작되지 않/.test(String(error && error.message || ''));
+    const scheduleRefresh = (seconds) => { clearTimeout(refreshTimer); refreshTimer = setTimeout(() => refreshToken().then(() => { if (sdk && accessToken) sdk.setAuth(accessToken); }).catch(onFail), Math.max(60, seconds - 300) * 1000); };
     const retryLater = (ms) => { clearTimeout(retryTimer); retryTimer = setTimeout(start, ms); };
     function loadSdk() {
       if (window.SOOP && typeof window.SOOP.ChatSDK === 'function') return Promise.resolve();
@@ -377,8 +383,9 @@
       if (out.revoked) throw Object.assign(new Error('숲 연결이 끝났어요. 팬페이지 업보 정리 > 룰렛 설정에서 다시 연동해 주세요.'), { status: 'FAILED_PRECONDITION' });
       if (out.retryable) return null;
       accessToken = out.accessToken || accessToken;
-      clearTimeout(refreshTimer);
-      refreshTimer = setTimeout(() => refreshToken().then(() => { if (sdk && accessToken) sdk.setAuth(accessToken); }).catch(onFail), Math.max(60, (Number(out.expiresInSeconds) || 3600) - 300) * 1000);
+      const seconds = Number(out.expiresInSeconds) || 3600;
+      if (out.clientId && out.accessToken) connectInfo = { clientId: out.clientId, until: Date.now() + (seconds - 300) * 1000 };
+      scheduleRefresh(seconds);
       return out;
     }
     async function onGift(message) {
@@ -402,8 +409,12 @@
         return;
       }
       const ended = error && error.status === 'FAILED_PRECONDITION';
-      diagLog(ended ? 'connection-ended' : 'connection-error', { status: String(error && error.status || ''), err: String(error && error.sdkCode || '') });
-      showStatus(error && error.message || '연결 중 문제가 생겼어요.', true);
+      const offline = !ended && isOffline(error);
+      /* 방송 대기는 처음 한 번만 기록한다. */
+      if (!offline) diagLog(ended ? 'connection-ended' : 'connection-error', { status: String(error && error.status || ''), err: errorCode(error).slice(0, 40) });
+      else if (!waitingLive) diagLog('broadcast-offline');
+      waitingLive = offline;
+      showStatus(offline ? '방송이 꺼져 있어요. 방송을 켜면 자동으로 연결돼요.' : error && error.message || '연결 중 문제가 생겼어요.', true);
       try { sdk && sdk.disconnect && sdk.disconnect(); } catch (_) {}
       sdk = null; clearTimeout(refreshTimer);
       //  연결이 끝났으면 5분마다, 일시 오류면 30초 뒤 다시 시도한다(팬페이지에서 다시 연동하면 이 주소 그대로 이어진다).
@@ -412,6 +423,13 @@
     async function start() {
       if (keyRevoked) return;
       try {
+        if (waitingLive && connectInfo && accessToken && Date.now() < connectInfo.until) {
+          await connectSdk(connectInfo.clientId);
+          waitingLive = false;
+          scheduleRefresh((connectInfo.until - Date.now()) / 1000 + 300);
+          await loadConfig(); /* 기다리는 동안 바뀐 룰렛 설정 반영 */
+          return;
+        }
         showStatus('룰렛 설정을 불러오는 중…');
         const cfg = await loadConfig();
         if (!groups.length) { showStatus('팬페이지에서 룰렛 설정을 먼저 저장해 주세요.', true); return retryLater(5 * 60 * 1000); }
@@ -421,17 +439,21 @@
         const out = await refreshToken();
         if (!out) { diagLog('token-busy'); return retryLater(10 * 1000); }
         diagLog('token-ok', { expiresIn: Number(out.expiresInSeconds) || 0 });
+        await connectSdk(out.clientId);
+        waitingLive = false;
+      } catch (error) { onFail(error); }
+    }
+    async function connectSdk(clientId) {
         await loadSdk();
-        sdk = new window.SOOP.ChatSDK(out.clientId);
+        sdk = new window.SOOP.ChatSDK(clientId);
         if (typeof sdk.init === 'function') sdk.init();
         sdk.handleMessageReceived((action, message) => { if (action === 'BALLOON_GIFTED') diagLog('gift-received', { live: !!message && message.fromVod === false }); if (action === 'BALLOON_GIFTED' && message && typeof message === 'object') onGift(message); });
         if (typeof sdk.handleChatClosed === 'function') sdk.handleChatClosed(() => onFail(new Error('숲 채팅 연결이 끊겨 다시 연결해요.')));
-        if (typeof sdk.handleError === 'function') sdk.handleError((code) => onFail(Object.assign(new Error(String(code) === '104' ? '방송이 꺼져 있어요. 방송을 켜면 자동으로 연결돼요.' : `숲 연결 오류(${code})`), { sdkCode: String(code || '') })));
+        if (typeof sdk.handleError === 'function') sdk.handleError((error) => onFail(Object.assign(new Error(isOffline(error) ? '(104)' : `숲 연결 오류(${errorCode(error) || '알 수 없음'})`), { sdkCode: errorCode(error) })));
         sdk.setAuth(accessToken);
         await sdk.connect();
         diagLog('sdk-connected');
         showStatus('🟢 숲 방송 연결됨'); setTimeout(() => { if (sdk) showStatus(''); }, 5000);
-      } catch (error) { onFail(error); }
     }
     start();
     document.addEventListener('visibilitychange', () => { if (!document.hidden && !sdk) start(); });
