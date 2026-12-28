@@ -363,7 +363,9 @@
       return cfg;
     }
     let sdk = null; let accessToken = ''; let refreshTimer = 0; let retryTimer = 0;
-    /* 방송이 꺼져 있는 동안에는 받아 둔 토큰(8시간)으로 SOOP에만 다시 접속해 보고, 우리 서버와 토큰 재발급은 부르지 않는다. */
+    /* 방송이 꺼져 있는 동안에는 받아 둔 토큰으로 SOOP에만 다시 접속해 본다.
+       서버에는 10분에 한 번만 물어, 그사이 연동을 해제했으면 토큰을 버리고 멈춘다. */
+    const REUSE_MS = 10 * 60 * 1000;
     let connectInfo = null; /* { clientId, until } — 화면 메모리에만 둔다 */
     let waitingLive = false;
     const errorCode = (error) => String((error && typeof error === 'object' ? error.sdkCode || error.code || error.type : error) || '');
@@ -384,7 +386,7 @@
       if (out.retryable) return null;
       accessToken = out.accessToken || accessToken;
       const seconds = Number(out.expiresInSeconds) || 3600;
-      if (out.clientId && out.accessToken) connectInfo = { clientId: out.clientId, until: Date.now() + (seconds - 300) * 1000 };
+      if (out.clientId && out.accessToken) connectInfo = { clientId: out.clientId, until: Date.now() + Math.min((seconds - 300) * 1000, REUSE_MS) };
       scheduleRefresh(seconds);
       return out;
     }
@@ -409,6 +411,7 @@
         return;
       }
       const ended = error && error.status === 'FAILED_PRECONDITION';
+      if (ended) { accessToken = ''; connectInfo = null; }
       const offline = !ended && isOffline(error);
       /* 방송 대기는 처음 한 번만 기록한다. */
       if (!offline) diagLog(ended ? 'connection-ended' : 'connection-error', { status: String(error && error.status || ''), err: errorCode(error).slice(0, 40) });
@@ -426,7 +429,7 @@
         if (waitingLive && connectInfo && accessToken && Date.now() < connectInfo.until) {
           await connectSdk(connectInfo.clientId);
           waitingLive = false;
-          scheduleRefresh((connectInfo.until - Date.now()) / 1000 + 300);
+          if (!(await refreshToken())) scheduleRefresh(0); /* 연동이 아직 살아 있는지 확인. 갱신 중이면 1분 뒤 다시 */
           await loadConfig(); /* 기다리는 동안 바뀐 룰렛 설정 반영 */
           return;
         }
