@@ -1,5 +1,5 @@
 //  fanpage-memories.js — app.js에서 나눈 부분(2026-12-14). app.js가 bindFanpageMemories()으로 필요한 함수·값을 넘겨준다.
-import { openYouTubePlayer, openVodPlayer } from './fanpage-video-player.js?v=20261214-split1';
+import { openYouTubePlayer, openVodPlayer } from './fanpage-video-player.js?v=20270102-soopterms1';
 
 let fanPageMemoryStateFor, createStreamerEditVerificationPrompt, hasRecognizedFanpageAccount, showFanPageModal, $, callMemories, showToast, fanFileOrCall, DAY_MS;
 const app = {};

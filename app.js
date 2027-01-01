@@ -11,16 +11,16 @@ import { renderIntroDeckSection } from './intro-deck-view.js?v=20261124-editor1'
 import { renderQnaSection } from './qna-view.js?v=20261214-survey1';
 import { renderPinballSection } from './pinball.js?v=20261218-win3';
 import { renderSeriesGamesSection } from './fanpage-series-games.js?v=20261221-games1';
-import { renderBestStreamerCard } from './best-streamer-check.mjs?v=20261129-best14';
+import { renderBestStreamerCard } from './best-streamer-check.mjs?v=20270102-soopterms1';
 import { drainRollingPaperStickerMoveQueue } from './rolling-paper-sticker-moves.mjs?v=20261030-sticker-drag-queue';
 import { weeklyTemplate, isWeeklyTemplateId, isPremiumWeeklyTemplate, WEEKLY_TEMPLATES, WEEKLY_WIDTH, WEEKLY_HEIGHT } from './weekly-schedule-templates.mjs?v=20261112-lb1';
 import { bindFanpageCalendar, parseLocalDateKey, localDateKey, weeklyScheduleGraphicStateFor, renderCalendarSection, renderGallerySection, renderWeeklyScheduleDialog } from './fanpage-calendar.js?v=20261219-avatar1';
 import { bindFanpageUpbo, finishUpboSoopReturn, renderUpboSection, upboStateFor, loadUpboBoard } from './fanpage-upbo.js?v=20261223-sooplogin3';
 import { bindFanpageRollingPaper, renderRollingPaperSection, uploadIntroDeckGalleryImage, rollingPaperStateFor, loadRollingPaperTopics, refreshRollingPaperSection, rollingPaperStickerHiddenKey, cancelRollingPaperStickerMove, rollingPaperStickersAreHidden, rollingPaperHiddenStickerIds, saveRollingPaperHiddenStickerIds, loadRollingPaperStickers } from './fanpage-rolling-paper.js?v=20261214-split1';
-import { bindFanpageVideoPlayer, vodCommentState, renderVodCommentsContents, formatCommentDate, renderVodPlayerDialog, renderYouTubePlayerDialog, openVodPlayer, openYouTubePlayer, NO_BROADCAST_YOUTUBE_CHANNELS } from './fanpage-video-player.js?v=20261214-split1';
-import { bindFanpageVideoLibrary, renderVideoLibrarySection, videoLibraryStateFor, loadVideoLibrary } from './fanpage-video-library.js?v=20261214-split1';
-import { bindFanpageMemories, refreshMemoriesSection, renderMemoriesSection, loadFanPageMemories } from './fanpage-memories.js?v=20261214-split1';
-import { bindFanpageCommentUp, renderCommentUpSection, fanPageMemoryStateFor } from './fanpage-comment-up.js?v=20261214-split1';
+import { bindFanpageVideoPlayer, vodCommentState, renderVodCommentsContents, formatCommentDate, renderVodPlayerDialog, renderYouTubePlayerDialog, openVodPlayer, openYouTubePlayer, NO_BROADCAST_YOUTUBE_CHANNELS } from './fanpage-video-player.js?v=20270102-soopterms1';
+import { bindFanpageVideoLibrary, renderVideoLibrarySection, videoLibraryStateFor, loadVideoLibrary } from './fanpage-video-library.js?v=20270102-soopterms1';
+import { bindFanpageMemories, refreshMemoriesSection, renderMemoriesSection, loadFanPageMemories } from './fanpage-memories.js?v=20270102-soopterms1';
+import { bindFanpageCommentUp, renderCommentUpSection, fanPageMemoryStateFor } from './fanpage-comment-up.js?v=20270102-soopterms1';
 import { bindFanpagePlayedGames, renderPlayedGamesSection, loadPlayedGames } from './fanpage-played-games.js?v=20261214-split1';
 import { bindFanpageDesignPass, designPreview, stopDesignPreview, openDesignGiftChooser, renderFanPageLayoutDesignDialog, designPreviewSavedLayout, designPassPriceCash, formatPreviewRemaining, startDesignPreviewTimer, openDesignPassPurchaseDialog, showFanGiftNotices } from './fanpage-design-pass.js?v=20261218-free1';
 
@@ -3499,7 +3499,7 @@ function renderFanPage(page, options = {}) {
     { key: 'rolling-paper', label: '롤링페이퍼', eyebrow: 'ROLLING PAPER', title: '주제별 롤링페이퍼', description: '기념일과 특별한 순간마다 응원 메시지를 남겨 보세요.' },
     { key: 'qna', label: '설문조사', eyebrow: 'FAN SURVEY', title: '팬 설문조사', description: '스트리머의 질문에 답하고, 고른 답은 방송 슬라이드로 소개돼요.' },
     { key: 'memories', label: '기억의 순간', eyebrow: 'MEMORY MOMENTS', title: '기억의 순간', description: '100일·200일 방송처럼 오래 간직하고 싶은 기념 다시보기를 모아봤어요.' },
-    { key: 'comment-up', label: 'UP 체크', eyebrow: 'COMMENT UP', title: 'UP 체크', description: '등록한 게시글에서 남긴 댓글의 UP과 순위를 확인해요.' },
+    { key: 'comment-up', label: 'UP 체크', eyebrow: 'COMMENT UP', title: 'UP 체크', description: '등록한 게시글 링크를 모아 봐요.' },
     { key: 'tamagotchi', label: '다마고치', eyebrow: 'STREAMER TAMAGOTCHI', title: '다마고치', description: '통합 상점에서 분양받은 다마고치를 팬과 함께 돌보고 키워요.' },
   ];
   //  PPT(2026-11-23): 스트리머 본인은 항상, 팬은 공개된 PPT가 있을 때만 홈 바로 뒤에 보인다.
@@ -5451,8 +5451,8 @@ function renderLiveSection(page) {
     }
   }
   // 베스트 스트리머 도전 현황(공개 수치 기준 예상, 방송 상태 응답 재사용)
-  const bestCard = renderBestStreamerCard({ fanCount: state.fanCount, totalBroadHours: state.totalBroadHours, isBest: state.isBest === true, vodCount: state.vodCount, vodCountedAt: state.vodCountedAt, viewerScore: state.viewerScore, viewerSamples: state.viewerSamples, specialty: state.specialty, replayCount: state.replayCount, replaySeconds: state.replaySeconds, retention: state.retention }, currentPage && currentPage.canManage === true ? () => {
-    //  관리자·스트리머 수동 갱신: VOD 수·평균 동접 점수를 바로 다시 센다.
+  const bestCard = renderBestStreamerCard({ fanCount: state.fanCount, totalBroadHours: state.totalBroadHours, isBest: state.isBest === true, vodCount: state.vodCount, vodCountedAt: state.vodCountedAt, specialty: state.specialty, replayCount: state.replayCount, replaySeconds: state.replaySeconds, retention: state.retention }, currentPage && currentPage.canManage === true ? () => {
+    //  관리자·스트리머 수동 갱신: VOD 수를 바로 다시 센다.
     state.bestForce = true; state.forceNext = true; loadLiveStatus(page.streamer.id);
   } : null, currentPage && currentPage.canManage === true ? async (type, value) => {
     //  다시보기 유지율 근거 직접 입력(유지율 %·방송 횟수·방송 시간 중 하나)
@@ -5503,7 +5503,6 @@ async function loadLiveStatus(streamerId) {
     if (typeof result.isBest === 'boolean') state.isBest = result.isBest;
     if (typeof result.specialty === 'string') state.specialty = result.specialty;
     if (Number.isFinite(result.vodCount) && result.vodCount >= 0) { state.vodCount = result.vodCount; state.vodCountedAt = Number(result.vodCountedAt) || 0; }
-    if (Number.isFinite(result.viewerScore)) { state.viewerScore = result.viewerScore; state.viewerSamples = Number(result.viewerSamples) || 0; }
     if (Number.isFinite(result.replayCount)) { state.replayCount = result.replayCount; state.replaySeconds = Number(result.replaySeconds) || 0; }
     state.retention = result.retention && typeof result.retention === 'object' ? result.retention : null;
   } catch (_) {

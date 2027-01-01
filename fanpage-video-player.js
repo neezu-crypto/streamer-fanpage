@@ -73,14 +73,11 @@ export function openVodPlayer(vod) {
   vodCommentState = {
     streamerId: app.currentPage.streamer.id,
     vodId: String(vod.id),
-    activeTab: 'soop',
     profileEditorOpen: false,
     loading: true,
-    loadingMore: false,
     error: '',
     profile: null,
     canDelete: false,
-    soop: { available: true, totalCount: 0, items: [], hasMore: false, nextPageNo: 1, nextLastNo: 0, error: '' },
     fanpage: { items: [], hasMore: false, countLabel: '0' },
   };
   const requestId = ++vodCommentRequestId;
@@ -261,48 +258,20 @@ export function renderVodCommentsContents() {
   const heading = document.createElement('div'); heading.className = 'vod-comments-heading';
   const headingCopy = document.createElement('div');
   const title = document.createElement('h3'); title.textContent = '다시보기 댓글';
-  const hint = document.createElement('p'); hint.textContent = 'SOOP 댓글은 읽기 전용이며, 팬페이지 댓글은 이곳에서 등록할 수 있어요.';
+  const hint = document.createElement('p'); hint.textContent = '팬페이지 댓글을 등록할 수 있어요. SOOP 댓글 표시는 SOOP 약관 개정으로 승인 후 오픈 예정이에요.';
   headingCopy.append(title, hint); heading.append(headingCopy);
-  const tabs = document.createElement('div'); tabs.className = 'vod-comments-tabs'; tabs.setAttribute('role', 'tablist');
-  const soopTab = document.createElement('button'); soopTab.type = 'button'; soopTab.setAttribute('role', 'tab');
-  soopTab.setAttribute('aria-selected', String(state.activeTab === 'soop'));
-  soopTab.className = state.activeTab === 'soop' ? 'is-active' : '';
-  soopTab.textContent = `SOOP 댓글 ${state.soop.totalCount.toLocaleString('ko-KR')}`;
-  soopTab.addEventListener('click', () => { state.activeTab = 'soop'; renderVodCommentsContents(); });
-  const fanTab = document.createElement('button'); fanTab.type = 'button'; fanTab.setAttribute('role', 'tab');
-  fanTab.setAttribute('aria-selected', String(state.activeTab === 'fanpage'));
-  fanTab.className = state.activeTab === 'fanpage' ? 'is-active' : '';
-  fanTab.textContent = `팬페이지 댓글 ${state.fanpage.countLabel || state.fanpage.items.length}`;
-  fanTab.addEventListener('click', () => { state.activeTab = 'fanpage'; renderVodCommentsContents(); });
-  tabs.append(soopTab, fanTab); root.append(heading, tabs);
+  //  SOOP 댓글은 가져오지 않고 원본 다시보기 링크만 둔다(2027-01-02, SOOP 개발자 약관 개정).
+  const soopLink = document.createElement('a'); soopLink.className = 'button'; soopLink.target = '_blank'; soopLink.rel = 'noopener noreferrer';
+  soopLink.href = `https://vod.sooplive.com/player/${encodeURIComponent(state.vodId)}`; soopLink.textContent = 'SOOP에서 댓글 보기 ↗';
+  heading.append(soopLink); root.append(heading);
   const body = document.createElement('div'); body.className = 'vod-comments-body';
-  if (state.loading && !state.soop.items.length && !state.fanpage.items.length) {
+  if (state.loading && !state.fanpage.items.length) {
     const loading = document.createElement('p'); loading.className = 'vod-comments-status loading-bar';
     loading.textContent = '댓글을 불러오고 있어요.'; body.append(loading); root.append(body); return;
   }
   if (state.error) {
     const error = document.createElement('p'); error.className = 'vod-comments-status is-error'; error.textContent = state.error;
     body.append(error);
-  } else if (state.activeTab === 'soop') {
-    if (state.soop.error) {
-      const error = document.createElement('p'); error.className = 'vod-comments-status is-error'; error.textContent = state.soop.error;
-      body.append(error);
-    } else if (!state.soop.available) {
-      const unavailable = document.createElement('p'); unavailable.className = 'vod-comments-status';
-      unavailable.textContent = '이 다시보기에서는 SOOP 댓글을 사용할 수 없어요.'; body.append(unavailable);
-    } else if (!state.soop.items.length) {
-      const empty = document.createElement('p'); empty.className = 'vod-comments-status'; empty.textContent = '등록된 SOOP 댓글이 없어요.';
-      body.append(empty);
-    } else {
-      const list = document.createElement('div'); list.className = 'vod-comments-list';
-      state.soop.items.forEach((comment) => list.append(renderVodCommentItem(comment, 'soop')));
-      body.append(list);
-    }
-    if (state.soop.hasMore) {
-      const more = document.createElement('button'); more.type = 'button'; more.className = 'button vod-comments-more';
-      more.textContent = state.loadingMore ? '불러오는 중…' : 'SOOP 댓글 더 보기'; more.disabled = state.loadingMore;
-      more.addEventListener('click', loadMoreSoopVodComments); body.append(more);
-    }
   } else {
     body.append(renderFanpageCommentComposer());
     if (!state.fanpage.items.length) {
@@ -331,7 +300,6 @@ async function loadVodComments(requestId) {
     if (!vodCommentState || requestId !== vodCommentRequestId) return;
     state.profile = result.data.profile || null;
     state.canDelete = result.data.canDelete === true;
-    state.soop = result.data.soop;
     state.fanpage = result.data.fanpage;
     if (!state.profile) state.profileEditorOpen = true;
   } catch (error) {
@@ -341,34 +309,6 @@ async function loadVodComments(requestId) {
     if (vodCommentState && requestId === vodCommentRequestId) {
       state.loading = false;
       renderVodCommentsContents();
-    }
-  }
-}
-
-async function loadMoreSoopVodComments() {
-  const state = vodCommentState;
-  if (!state || state.loadingMore || !state.soop.hasMore) return;
-  const requestId = vodCommentRequestId;
-  state.loadingMore = true; renderVodCommentsContents();
-  try {
-    const result = await callVodComments({
-      streamerId: state.streamerId,
-      vodId: state.vodId,
-      soopPageNo: state.soop.nextPageNo,
-      soopLastNo: state.soop.nextLastNo,
-    });
-    if (!vodCommentState || requestId !== vodCommentRequestId) return;
-    const prior = state.soop;
-    state.soop = {
-      ...result.data.soop,
-      items: [...prior.items, ...result.data.soop.items],
-    };
-    state.fanpage = result.data.fanpage;
-  } catch (error) {
-    showToast(error.message || 'SOOP 댓글을 더 불러오지 못했어요.');
-  } finally {
-    if (vodCommentState && requestId === vodCommentRequestId) {
-      state.loadingMore = false; renderVodCommentsContents();
     }
   }
 }

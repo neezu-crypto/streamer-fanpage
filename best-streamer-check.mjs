@@ -98,8 +98,8 @@ export function renderBestStreamerCard(state, onRefresh = null, onRetention = nu
   const rb = retentionBonus(retPct);
   const vodPts = Number.isFinite(state.vodCount) ? vodBonus(state.vodCount) : 0;
   const vb = vodPts + sb + rb;
-  // 평균 동접 점수를 아직 모르면 최저점(50)으로 둔다 — 누구나 받는 점수라 현재 점수가 부풀지 않는다.
-  const scores = { viewers: Number.isFinite(state.viewerScore) ? state.viewerScore : 50, fans: r.fanScore, hours: r.hourScore };
+  // 평균 동접은 확인하지 않고(2027-01-02, SOOP 개발자 약관 개정) 누구나 받는 최저점(50)으로 둔다 — 현재 점수가 부풀지 않는다.
+  const scores = { viewers: 50, fans: r.fanScore, hours: r.hourScore };
   const total = (sc) => sc.viewers * WEIGHTS.viewers + sc.fans * WEIGHTS.fans + sc.hours * WEIGHTS.hours + vb;
   const score = total(scores);
   const gap = Math.max(0, PASS_SCORE - score);
@@ -110,9 +110,10 @@ export function renderBestStreamerCard(state, onRefresh = null, onRetention = nu
   meter.append(now, bar);
   const got = [sb ? `${state.specialty} 전문 +5` : '', vodPts ? `VOD +${vodPts}` : '', rb ? `다시보기 유지율 ${Math.round(retPct)}% +${rb}` : ''].filter(Boolean);
   if (got.length) meter.append(el('p', 'best-check-got', `가산점 ${got.join(' · ')}`));
+  meter.append(el('p', 'best-check-note', '평균 시청자 점수는 SOOP 약관 개정으로 승인 후 오픈 예정이에요. 지금은 최저점(50점)으로 계산해 실제 점수는 더 높을 수 있어요.'));
   box.append(meter);
   if (detailBtn) detailBtn.addEventListener('click', () => openBestDetail([
-    ['평균 동접', Number.isFinite(state.viewerScore) ? `최근 다시보기 ${state.viewerSamples || 3}개 기준` : '계산 전 (최저점으로 계산)', `${scores.viewers}점 × 40%`, fmt(scores.viewers * WEIGHTS.viewers)],
+    ['평균 동접', '승인 후 오픈 예정 (최저점으로 계산)', `${scores.viewers}점 × 40%`, fmt(scores.viewers * WEIGHTS.viewers)],
     ['애청자', `${n(r.fans)}명`, `${r.fanScore}점 × 40%`, fmt(r.fanScore * WEIGHTS.fans)],
     ['누적 방송 시간', `${n(r.hours)}시간`, `${r.hourScore}점 × 20%`, fmt(r.hourScore * WEIGHTS.hours)],
     ['VOD (최근 3개월)', Number.isFinite(state.vodCount) ? `${n(state.vodCount)}개` : '계산 전', '가산점', `+${vodPts}`],
@@ -120,8 +121,8 @@ export function renderBestStreamerCard(state, onRefresh = null, onRetention = nu
     ['전문 스트리머', state.specialty ? `${state.specialty} 뱃지` : '뱃지 없음', '가산점', `+${sb}`],
   ], fmt(score)));
   if (gap <= 0) { box.append(el('p', 'best-check-pass', '🎉 75점 달성!')); return box; }
-  // 최적화는 모든 점수(평균 동접·VOD·전문 뱃지)를 계산한 뒤에만 보여 준다.
-  if (!Number.isFinite(state.viewerScore) || !Number.isFinite(state.vodCount)) {
+  // 최적화는 VOD 수를 센 뒤에만 보여 준다.
+  if (!Number.isFinite(state.vodCount)) {
     box.append(el('p', 'best-check-need-title', '점수 계산 전이에요 · 스트리머가 팬페이지에 들어오면 계산돼요'));
     return box;
   }
