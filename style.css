@@ -3030,3 +3030,22 @@ html.tg-care-fs-lock :has(.tg-care.is-pseudo-fs){transform:none!important;filter
 .verification-note-why { margin: 12px 0 4px; padding: 10px 12px; border-radius: 10px; border: 1px solid currentColor; font-size: 14px; font-weight: 600; }
 .verification-note-why[hidden] { display: none; }
 .verification-form.soop-first > :is(#verificationIntro, #verificationSearchStep, #verificationSelected, #verificationManualFields, #verificationStatus, #verificationActions) { display: none; }
+/* SOOP 방송 정보 연동(2027-01-02) */
+.broadcast-station{display:flex;align-items:center;gap:12px;margin-top:12px;padding:12px 14px;border:1px solid #ffffff18;border-radius:12px;background:#ffffff06}
+.broadcast-station img{flex:none;width:44px;height:44px;border-radius:50%;object-fit:cover}
+.broadcast-station div{display:grid;gap:3px;min-width:0}
+.broadcast-station strong{font-size:14px;overflow-wrap:anywhere}
+.broadcast-station span{font-size:12px;opacity:.8}
+.broadcast-manager{margin-top:12px;padding:12px 14px;border:1px solid #ffffff18;border-radius:12px;background:#ffffff06;font-size:13px;line-height:1.6}
+.broadcast-manager summary{min-height:28px;font-weight:700;cursor:pointer}
+.broadcast-manager-body{display:grid;gap:10px;justify-items:start;padding-top:10px}
+.broadcast-manager-body p,.broadcast-manager-body ul{margin:0}
+.broadcast-manager-body ul{padding-left:18px}
+.broadcast-manager-body a{text-decoration:underline}
+.broadcast-agree,.broadcast-config label{display:flex;align-items:center;gap:8px;min-height:32px}
+.broadcast-config{display:grid;gap:8px;width:100%;padding-top:10px;border-top:1px dashed #ffffff2a}
+.broadcast-config input[type=text]{flex:1;min-width:0;min-height:36px;padding:0 10px;font-size:16px}
+.broadcast-config .button{justify-self:start}
+.broadcast-manager .broadcast-danger{color:#ff9db0}
+.broadcast-on{color:#7fd6a5}
+.broadcast-manager .button:disabled{opacity:.45;cursor:not-allowed}

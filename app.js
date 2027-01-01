@@ -20,6 +20,7 @@ import { bindFanpageRollingPaper, renderRollingPaperSection, uploadIntroDeckGall
 import { bindFanpageVideoPlayer, vodCommentState, renderVodCommentsContents, formatCommentDate, renderVodPlayerDialog, renderYouTubePlayerDialog, openVodPlayer, openYouTubePlayer, NO_BROADCAST_YOUTUBE_CHANNELS } from './fanpage-video-player.js?v=20270102-soopterms1';
 import { bindFanpageVideoLibrary, renderVideoLibrarySection, videoLibraryStateFor, loadVideoLibrary } from './fanpage-video-library.js?v=20270102-soopterms1';
 import { bindFanpageMemories, refreshMemoriesSection, renderMemoriesSection, loadFanPageMemories } from './fanpage-memories.js?v=20270102-soopterms1';
+import { bindFanpageBroadcast, finishBroadcastReturn, renderBroadcastManager, renderBroadcastStation } from './fanpage-broadcast.js?v=20270102-broadcast1';
 import { bindFanpageCommentUp, renderCommentUpSection, fanPageMemoryStateFor } from './fanpage-comment-up.js?v=20270102-soopterms1';
 import { bindFanpagePlayedGames, renderPlayedGamesSection, loadPlayedGames } from './fanpage-played-games.js?v=20261214-split1';
 import { bindFanpageDesignPass, designPreview, stopDesignPreview, openDesignGiftChooser, renderFanPageLayoutDesignDialog, designPreviewSavedLayout, designPassPriceCash, formatPreviewRemaining, startDesignPreviewTimer, openDesignPassPurchaseDialog, showFanGiftNotices } from './fanpage-design-pass.js?v=20261218-free1';
@@ -221,6 +222,7 @@ const callCafePosts = authenticatedCallable('streamerFanPageCafePosts');
 const callRoulette = authenticatedCallable('streamerFanPageRoulette');
 const callUpbo = authenticatedCallable('streamerFanPageUpbo');
 const callUpboSoop = authenticatedCallable('streamerFanPageUpboSoop');
+const callBroadcast = authenticatedCallable('streamerFanPageBroadcast');
 // 로그인 연결은 시리즈의 공유 Firebase Functions callable을 사용한다.
 const callLinkGoogle = authenticatedCallable('linkGoogleAccount');
 const callLinkKakao = authenticatedCallable('linkKakaoAccount');
@@ -797,6 +799,7 @@ onAuthStateChanged(auth, (user) => {
   renderAuthControls();
   if (!user) return;
   finishUpboSoopReturn(user);
+  finishBroadcastReturn(user);
 
   let hasInitialVerifiedValue = false;
   let previousVerifiedValue = false;
@@ -1745,6 +1748,8 @@ function setVisibleView(page) {
   document.title = pageName;
   if (page) { renderFanPage(page); petRoamer.show(page.streamer.id); } else petRoamer.hide();
 }
+bindFanpageBroadcast({ callBroadcast, loadPublicFile: loadPublicFanPageFile, showToast, live: { get isAdminUser() { return isAdminUser; }, get currentPage() { return currentPage; } },
+  onChange: (streamerId) => { const state = liveStatusStateFor(streamerId); state.forceNext = true; state.station = null; loadLiveStatus(streamerId); } });
 bindFanpageUpbo({ upboStates, uiCan, createStreamerEditVerificationPrompt, callUpbo, showToast, showFanPageModal, createProfileLinkEditor, callUpboSoop, $, live: { get isAdminUser() { return isAdminUser; }, openSoopLogin: () => openSoopLogin(), soopLoginReady: () => refreshSoopVerifyOption(), get currentPage() { return currentPage; } } });
 
 // 칸 하나를 저장한 뒤 완성도 막대만 바꿔 끼운다(다 채우면 막대를 없앤다).
@@ -5420,7 +5425,8 @@ function renderLiveSection(page) {
     const broadcastTitle = document.createElement('strong'); broadcastTitle.className = 'live-broadcast-title';
     broadcastTitle.textContent = state.title || '방송을 진행하고 있어요.';
     const viewers = document.createElement('span'); viewers.className = 'live-viewer-count';
-    viewers.textContent = `시청자 ${Number(state.viewerCount || 0).toLocaleString('ko-KR')}명`;
+    const started = /^\d{4}-(\d{2})-(\d{2}) (\d{2}:\d{2})/.exec(state.startedAt || '');
+    viewers.textContent = `시청자 ${Number(state.viewerCount || 0).toLocaleString('ko-KR')}명${started ? ` · ${Number(started[1])}월 ${Number(started[2])}일 ${started[3]} 시작` : ''}`;
     info.append(liveStatus, broadcastTitle, viewers);
     const watch = document.createElement('a'); watch.className = 'button button-primary live-watch-button';
     watch.dataset.liveFocus = 'watch';
@@ -5461,6 +5467,8 @@ function renderLiveSection(page) {
     refreshLiveSection(page.streamer.id);
   } : null);
   if (bestCard) content.append(bestCard);
+  const stationCard = renderBroadcastStation(state.station); if (stationCard) content.append(stationCard);
+  const broadcastCard = renderBroadcastManager(page); if (broadcastCard) content.append(broadcastCard);
   section.append(heading, content);
   return section;
 }
@@ -5489,11 +5497,20 @@ async function loadLiveStatus(streamerId) {
     const bestForce = state.bestForce === true; state.bestForce = false;
     const shared = (state.forceNext || owner) ? null : await loadPublicFanPageFile(streamerId, 'live', 5 * 60 * 1000);
     state.forceNext = false;
-    const result = shared && shared.live ? shared.live : (await callLiveStatus(owner ? { streamerId, owner: true, ...(bestForce ? { force: true } : {}) } : { streamerId })).data;
+    let result = shared && shared.live ? shared.live : state.official ? { official: true } : (await callLiveStatus(owner ? { streamerId, owner: true, ...(bestForce ? { force: true } : {}) } : { streamerId })).data;
+    //  방송 정보 연동(공식 API) 팬페이지: 1분이 지난 공유 파일이면 공식 상태를 새로 받는다. 연결이 끝났으면 기존 방식으로 한 번 더 확인한다.
+    if (result.official === true && !(Date.now() - Number(result.checkedAt) < 60 * 1000)) {
+      result = (await callBroadcast({ action: 'live', streamerId })).data;
+      if (result.inactive === true) result = (await callLiveStatus({ streamerId })).data;
+    }
     if (!currentPage || currentPage.streamer.id !== streamerId) return;
+    state.official = result.official === true;
+    state.station = state.official && result.station ? result.station : null;
+    if (state.official) { state.totalBroadHours = undefined; state.isBest = false; }
     state.hasLoaded = true; state.loadedAt = Date.now();
     state.isLive = result.isLive === true;
     state.title = typeof result.title === 'string' ? result.title : '';
+    state.startedAt = state.official && typeof result.startedAt === 'string' ? result.startedAt : '';
     state.viewerCount = Number(result.viewerCount) || 0;
     state.broadcastId = typeof result.broadcastId === 'string' ? result.broadcastId : '';
     state.streamUrl = typeof result.streamUrl === 'string' ? result.streamUrl : '';
@@ -5626,7 +5643,7 @@ function renderVodSection(page) {
   const status = document.createElement('p'); status.className = 'vod-refresh-status';
   status.textContent = vods.refreshedAt
     ? `마지막 갱신 ${new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(vods.refreshedAt))}`
-    : '아직 갱신된 다시보기 목록이 없어요.';
+    : vods.items.length ? '' : '아직 갱신된 다시보기 목록이 없어요.';
   section.append(heading, status);
   if (vods.total > vods.available) {
     const limitNote = document.createElement('p'); limitNote.className = 'vod-refresh-status';
@@ -5667,8 +5684,10 @@ function renderVodSection(page) {
     const vodTitle = document.createElement('strong'); vodTitle.className = 'vod-title'; vodTitle.textContent = vod.title || '제목 없음';
     const metadata = document.createElement('span'); metadata.className = 'vod-metadata';
     const date = document.createElement('span'); date.textContent = vod.regDate || '';
-    const views = document.createElement('span'); views.textContent = `조회 ${Math.max(0, Number(vod.readCount) || 0).toLocaleString('ko-KR')}`;
-    metadata.append(date, views); copy.append(vodTitle, metadata); card.append(imageFrame, copy); grid.append(card);
+    metadata.append(date);
+    //  공식 API로 받은 다시보기에는 조회수가 없다.
+    if (vod.readCount !== undefined) { const views = document.createElement('span'); views.textContent = `조회 ${Math.max(0, Number(vod.readCount) || 0).toLocaleString('ko-KR')}`; metadata.append(views); }
+    copy.append(vodTitle, metadata); card.append(imageFrame, copy); grid.append(card);
   });
   scrollbox.append(grid);
   if (vods.hasMore) {
